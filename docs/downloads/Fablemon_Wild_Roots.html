@@ -2162,6 +2162,8 @@ class World extends Phaser.Scene {
     this.player = this.add.sprite(0, 0, 'walk', 0).setOrigin(.5, 1);
     this.toolSpr = this.add.sprite(0, 0, 'tools', 0).setOrigin(.5, 46 / 48).setVisible(false);
     this.p = { x: sp.x, y: sp.y, dir: sp.dir || 'down', moving: false, path: [], pending: null, busy: 0, steps: 0 };
+    // a save made where a map has since changed (Sluice Fen's channels moved, 28 Nov) could start in water: step to the nearest open tile
+    try { if (this.R && this.R.blocked && !this.passable(this.p.x, this.p.y)) for (let r = 1, done = 0; r < 12 && !done; r++) for (let dy = -r; dy <= r && !done; dy++) for (let dx = -r; dx <= r && !done; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && this.passable(this.p.x + dx, this.p.y + dy)) { this.p.x += dx; this.p.y += dy; done = 1; } } catch (e) {}
     this.placePlayer(); this.player.setFrame(this.standF(this.p.dir));
     this.shadow(this.player, 14, 6);
     this.makeFollower();
@@ -5268,8 +5270,8 @@ function buildRoute() {
     const [x0, y0, x1, y1] = c.r;
     if (!c.dry(sluice())) { setRect(x0, y0, x1, y1, 2); continue; }
     setRect(x0, y0, x1, y1, 0);
+    if (c.links) { for (const l of c.links) setRect(...l, 1); continue; }   // the trail, lined up with the islands' trails
     if (x1 - x0 > y1 - y0) setRect(x0, y0 + 1, x1, y1 - 1, 1); else setRect(x0 + 1, y0, x1 - 1, y1, 1);
-    for (const l of c.links || []) setRect(...l, 1);
   }
   for (const [cx, cy, rx, ry] of RC.ponds) for (let y = 0; y <= RH; y++) for (let x = 0; x <= RW; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) V[y][x] = 2;
   const tiles = new Int32Array(RW * RH), blocked = new Uint8Array(RW * RH), dirtish = new Uint8Array(RW * RH), waterish = new Uint8Array(RW * RH), grass = new Int8Array(RW * RH).fill(-1), water = [];
@@ -5447,20 +5449,25 @@ const ROUTES = {
   // Sluice Fen: islands in a flooded fen. Three old levers each flood one channel and drain another.
   // Start: S–I2 and I3–I1 open. Solution: lever B (on I2) drains I2–I3; lever C (on I3) drains I1–E but floods I3–I1;
   // walk back to lever A (on S), which drains S–I1 (and floods S–I2), then cross I1 to the far side. Any lever can be pulled back.
+  // The trails (28 Nov) are one grid, all two tiles wide: each island's trail runs to the edge of its channels, and a drained
+  // channel's trail ('links') lines up with them exactly, so paths join cleanly; a flooded channel leaves a trail ending at the water.
   route4: { name: 'Sluice Fen', w: 56, h: 40, murk: true, bog: true, lake: true,
-    land: [[0, 14, 12, 26], [6, 2, 22, 9], [30, 2, 48, 10], [18, 24, 36, 36], [46, 16, 56, 26]],
-    paths: [[0, 18, 8, 21], [6, 4, 21, 6], [36, 4, 47, 6], [21, 28, 36, 31], [46, 19, 56, 22]],
+    land: [[0, 14, 12, 26], [6, 2, 22, 9], [30, 2, 48, 10], [18, 20, 36, 36], [46, 16, 56, 26]],
+    paths: [[0, 18, 10, 20], [8, 18, 10, 24], [8, 22, 12, 24],       // S: from the west edge, up to the S–I2 channel and across to the S–I1 channel
+      [8, 4, 22, 6], [8, 4, 10, 9], [8, 14, 10, 20],                     // I2 (with the S–I2 trail's ends on both islands)
+      [30, 4, 47, 6], [33, 4, 35, 10],                                   // I3, down to the I3–I1 channel
+      [18, 22, 36, 24], [33, 20, 35, 24],                                // I1, up to the I3–I1 channel
+      [46, 19, 56, 21], [46, 19, 48, 24]],                               // E, to Brookholt
     channels: [
-      // links: short paths on the land at each end, so a drained channel joins the islands' paths
-      { r: [7, 9, 10, 14], dry: L => !L.A, links: [[8, 14, 9, 19], [8, 6, 9, 9]] },                     // S – I2
-      { r: [12, 24, 18, 27], dry: L => !!L.A, links: [[6, 21, 8, 26], [6, 25, 12, 26], [18, 25, 22, 26], [20, 25, 22, 29]] },  // S – I1
-      { r: [22, 4, 30, 7], dry: L => !!L.B, links: [[30, 5, 36, 6]] },                                  // I2 – I3
-      { r: [32, 10, 35, 24], dry: L => !L.C, links: [[33, 6, 34, 10], [33, 24, 34, 28]] },              // I3 – I1
-      { r: [36, 22, 46, 25], dry: L => !!L.C, links: [[34, 24, 36, 29]] },                              // I1 – E
+      { r: [7, 9, 11, 14], dry: L => !L.A, links: [[8, 9, 10, 14]] },     // S – I2
+      { r: [12, 21, 18, 25], dry: L => !!L.A, links: [[12, 22, 18, 24]] }, // S – I1
+      { r: [22, 3, 30, 7], dry: L => !!L.B, links: [[22, 4, 30, 6]] },    // I2 – I3
+      { r: [32, 10, 36, 20], dry: L => !L.C, links: [[33, 10, 35, 20]] }, // I3 – I1
+      { r: [36, 21, 46, 25], dry: L => !!L.C, links: [[36, 22, 46, 24]] }, // I1 – E
     ],
     goal: { area: [46, 16, 55, 25], flag: 'fenDone', msg: 'You made it across Sluice Fen! Brookholt lies just ahead.' },
     ponds: [], bridge: null,
-    zones: [[7, 3, 15, 8, 16, 18], [31, 3, 37, 9, 17, 19], [19, 32, 34, 34, 18, 20, 'low'], [5, 23, 10, 24, 16, 17]],
+    zones: [[11, 7, 17, 8, 16, 18], [41, 7, 46, 9, 17, 19], [19, 30, 34, 34, 18, 20, 'low'], [1, 22, 6, 25, 16, 17]],
     low: [['logloom', 12], ['glimmerjel', 10], ['fenfang', 5]],
     pickups: [{ id: 'f1', x: 46, y: 8, item: 'mon_treat', n: 2 }, { id: 'f2', x: 34, y: 34, item: 'sturdy_charm', n: 3 }, { id: 'f3', x: 47, y: 17, gold: 1000 }, { id: 'f4', x: 7, y: 3, item: 'honey', n: 3 }],
     signs: { '3,16': "Sluice Fen. The old drainage levers still work. Each one drains one channel and floods another. Think before you pull!", '4,14': '__lever:A', '10,3': '__lever:B', '45,3': '__lever:C', '52,18': 'East: Brookholt, the canal town.' },
