@@ -25,3 +25,5 @@ function bicon(n, cls) {
   const i = ['run', 'dodge', 'auto', 'swap', 'up_atk', 'up_def', 'up_spd', 'up_eatk', 'dn_atk', 'dn_def', 'dn_spd', 'dn_eatk', 'psn', 'brn', 'par', 'slp'].indexOf(n); if (i < 0) return '';
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
+// the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build __BUILD__</div>'); } } catch (e) {} return r; }; }

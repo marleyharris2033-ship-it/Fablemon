@@ -74,5 +74,6 @@ import re as _re
 _uicss = open('ui/ui.css').read().replace('__UI_FONT__', uri('ui/lora700.woff', 'font/woff'))
 _uicss = _re.sub(r'__UI_(\w+?)__', lambda m: uri(f'ui/{m.group(1)}.webp', 'image/webp'), _uicss)
 _i = html.index('</style>'); html = html[:_i] + _uicss + html[_i:]
+import time as _t; html = html.replace('__BUILD__', _t.strftime('%Y%m%d-%H%M'))   # shown in crash reports (29 Nov)
 open(out, 'w').write(html); print(out, len(html))
 if EXT: json.dump(sorted(set(EXT_FILES)), open(os.path.join(EXT, 'a', 'files.json'), 'w'))

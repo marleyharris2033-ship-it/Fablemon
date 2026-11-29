@@ -10,7 +10,12 @@
     var d = document.getElementById('fmErr');
     if (!d) { d = document.createElement('div'); d.id = 'fmErr'; d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;background:#5a1e14;color:#fff;font:600 12px/1.35 system-ui,sans-serif;padding:8px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.5);word-break:break-word';
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
-    d.innerHTML = '<b>Something went wrong.</b> A screenshot of this helps fix it. (Tap to hide)<br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><span style="opacity:.6">' + navigator.userAgent.replace(/</g, '&lt;').slice(0, 140) + '</span>';
+    // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
+    var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
+    var rep = 'Fablemon build 20261129-1314\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
+    d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
+    d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
   }
   addEventListener('error', function (e) { if (e && e.message) show(e.message, (e.filename ? e.filename.split('/').pop() : '') + ':' + (e.lineno || '') + ':' + (e.colno || '')); });
   addEventListener('unhandledrejection', function (e) { var r = e && e.reason; show(r && (r.message || r) ? (r.message || String(r)) : 'a task failed', r && r.stack ? r.stack.split('\n')[1] : ''); });
@@ -527,6 +532,46 @@ body:has(.modal.show) #toast,body:has(#battle.show) #toast{top:auto !important;b
 #rtb .rchip.bc .bico{width:20px;height:20px;vertical-align:-6px}
 #rtb .rbox{max-width:calc(50vw - 12px);min-width:0 !important}
 @media (orientation:portrait){#rtbTeam{top:calc(100px + env(safe-area-inset-top)) !important}#rtb.duo #rtbTeam{top:calc(150px + env(safe-area-inset-top)) !important}}
+@media (orientation:portrait){#rtbSide{bottom:calc(150px + env(safe-area-inset-bottom)) !important}#rtbAuto{bottom:calc(168px + env(safe-area-inset-bottom)) !important}}
+
+/* ---- every screen shape (29 Nov: checked on 20 sizes, from a folded 280px phone to 2560px ultrawide) */
+@media (max-width:360px){
+  #mTitle{border-width:0 16px;font-size:14px;max-width:calc(100% - 70px);min-width:0}
+  .modal h2 .x{width:32px !important;height:32px !important}
+  .modal .panel{border-width:16px !important}
+  #rtbMoves{width:min(62vw,230px) !important}
+  #rtbMoves button{min-height:42px;font-size:11px !important;padding:6px 2px !important}
+  #rtbJoy{transform:scale(.8);transform-origin:left bottom}
+  #rtbSide button{width:40px !important;height:40px !important}
+  #rtbSide #rtbDodge{width:46px !important;height:46px !important}
+}
+@media (max-width:360px) and (orientation:portrait){
+  #rtbSide{bottom:calc(136px + env(safe-area-inset-bottom)) !important}
+  #rtbAuto{bottom:calc(122px + env(safe-area-inset-bottom)) !important}
+  #rtbTeam{top:calc(118px + env(safe-area-inset-top)) !important}
+}
+/* tall landscape screens (tablets, computers): the team starts below your Fablemon's box */
+@media (orientation:landscape) and (min-height:561px){ #rtbTeam{top:calc(100px + env(safe-area-inset-top)) !important} }
+/* very short landscape phones (iPhone SE on its side): the task card sits beside the clock, the team buttons shrink */
+@media (orientation:landscape) and (max-height:360px){
+  #quest{top:8px !important;left:calc(8px + 150px) !important;max-width:min(30vw,220px) !important;font-size:12px}
+  #rtbTeam button{width:34px !important;height:34px !important}#rtbTeam button img{width:26px !important;height:26px !important}
+  #rtbTeam{top:calc(90px + env(safe-area-inset-top)) !important;gap:3px !important}
+  #rtbSide{bottom:calc(98px + env(safe-area-inset-bottom)) !important}
+  #rtbMoves button{min-height:40px}
+}
+@media (max-width:300px) and (orientation:portrait){
+  #rtbMoves{width:calc(100vw - 118px) !important}
+  #rtbAuto{bottom:calc(196px + env(safe-area-inset-bottom)) !important}
+}
+/* tablets and computers: the HUD, windows and battle controls grow with the screen instead of staying phone-sized */
+@media (min-width:900px) and (min-height:700px){ #hud,#rtb,.modal .panel,#talk,#qty .panel{zoom:1.3} .modal .panel{max-height:calc((100vh - 24px) / 1.3) !important;max-width:calc(92vw / 1.3) !important} }
+@media (min-width:1500px) and (min-height:950px){ #hud,#rtb,.modal .panel,#talk,#qty .panel{zoom:1.6} .modal .panel{max-height:calc((100vh - 24px) / 1.6) !important;max-width:calc(92vw / 1.6) !important} }
+@media (orientation:landscape) and (min-height:561px) and (max-height:899px){
+  #rtbMoves{grid-template-columns:repeat(4,1fr) !important;width:min(calc(100vw - 236px),640px) !important;right:calc(62px + env(safe-area-inset-right)) !important}
+  #rtbSide{right:calc(62px + env(safe-area-inset-right)) !important;bottom:calc(84px + env(safe-area-inset-bottom)) !important}
+}
+@media (orientation:landscape) and (min-width:900px) and (min-height:700px) and (max-height:899px){ #rtbMoves{width:min(calc(100vw / 1.3 - 236px),640px) !important} }
 </style>
 </head>
 <body>
@@ -1579,7 +1624,7 @@ function slotHTML(i, s, extra = '') {
   const wb = s && s.id === 'can' ? `<span class="wb"><i style="width:${100 * S.water / canMax()}%"></i></span>` : '';
   return `<div class="slot ${extra}" data-i="${i}" title="${s ? ITEMS[s.id].name : ''}">${img}${n}${wb}</div>`;
 }
-function slotSize() { return Math.max(26, Math.min(40, Math.floor((Math.min(window.innerWidth, 620) - 40) / 12))); }
+function slotSize() { return Math.max(18, Math.min(40, Math.floor((Math.min(window.innerWidth, 640) - 64) / 12))); }   // 29 Nov: room for the wooden tray (it ran off narrow phones)
 function renderHotbar() {
   if (!S) return;
   const s = slotSize(); document.documentElement.style.setProperty('--s', s + 'px');
@@ -2135,10 +2180,35 @@ function houseTextures(sc) {
    World: shared player, movement, camera, tools feedback and clock.
    ====================================================================== */
 class World extends Phaser.Scene {
-  initWorld(mw, mh) { this.dressed = 0; this.mw = mw; this.mh = mh; this.paused = false; this.sleeping = false; scene = this; this.p = null; this.shadows = []; }
+  // 29 Nov: pictures well off screen are skipped when drawing (Phaser draws every object every frame otherwise; the farm
+  // has ~2,800, so it was the slowest place in the game). Only still pictures that scroll with the world are skipped, and
+  // only for the main camera; the check runs every few frames with a wide margin, so nothing pops in at the edges
+  startCull() {
+    if (this._cullOn) return; this._cullOn = 1; let k = 0;
+    const tick = () => {
+      if (k-- > 0) return; k = 5;
+      const cam = this.cameras && this.cameras.main; if (!cam) return;
+      const v = cam.worldView, m = 160, id = cam.id;
+      for (const o of this.children.list) {
+        if (o.type !== 'Image' || o.scrollFactorX !== 1 || o.noCull) continue;
+        const w = o.displayWidth, h = o.displayHeight, l = o.x - w * o.originX, t = o.y - h * o.originY;
+        const off = l > v.right + m || l + w < v.x - m || t > v.bottom + m || t + h < v.y - m;
+        if (off) o.cameraFilter |= id; else if (o.cameraFilter & id) o.cameraFilter &= ~id;
+      }
+    };
+    this.events.on('update', tick);
+    this.events.once('shutdown', () => { this.events.off('update', tick); this._cullOn = 0; });
+  }
+  initWorld(mw, mh) { this.startCull(); this.dressed = 0; this.mw = mw; this.mh = mh; this.paused = false; this.sleeping = false; scene = this; this.p = null; this.shadows = []; }
   standF(dir) { return DIRS.indexOf(dir) * (this.rideKey ? 4 : (this.walkCols || 4)); }   // (a ride sheet has 4 a row: mounts.js)
   /* soft ground shadows that follow their sprite, so things feel planted in the world */
-  shadow(spr, w, h, dx = 0) { const e = this.add.ellipse(Math.round(spr.x + dx), Math.round(spr.y - 1), w, h || Math.max(3, Math.round(w * .34)), 0x1a1206, .32).setDepth(1.5); this.shadows.push({ spr, e, dx }); return e; }
+  // 29 Nov: shadows are one shared ellipse picture (they were ~800 separate shapes on the farm, each drawn on its own,
+  // which made the farm the slowest place in the game on phones); pictures from the same texture draw together in one batch
+  shadow(spr, w, h, dx = 0) {
+    if (!this.textures.exists('shad')) { const c = document.createElement('canvas'); c.width = 64; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(32, 12, 31, 11, 0, 0, Math.PI * 2); g.fill(); this.textures.addCanvas('shad', c); }
+    const e = this.add.image(Math.round(spr.x + dx), Math.round(spr.y - 1), 'shad').setDisplaySize(w, h || Math.max(3, Math.round(w * .34))).setTint(0x1a1206).setAlpha(.32).setDepth(1.5);
+    this.shadows.push({ spr, e, dx }); return e;
+  }
   syncShadows() {
     for (let i = this.shadows.length - 1; i >= 0; i--) {
       const s = this.shadows[i];
@@ -2152,7 +2222,19 @@ class World extends Phaser.Scene {
       if (im.shadowed || im.noShadow) continue; im.shadowed = 1;
       const fr = im.frame && im.frame.name || '', tree = /tree|dead_tree/.test(fr);
       this.shadow(im, Math.min(150, Math.round(im.displayWidth * (tree ? .7 : .8))), tree ? 11 : 10);
-      if (tree && !im.swaying) { im.swaying = 1; this.tweens.add({ targets: im, angle: { from: -.7, to: .7 }, duration: 2600 + hash(im.x, im.y) * 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: hash(im.y, im.x) * 2000 }); }
+      if (tree && !im.swaying) { im.swaying = 1; this.swayers = this.swayers || []; this.swayers.push([im, 2 * (2600 + hash(im.x, im.y) * 1400), hash(im.y, im.x) * 6000]); }
+    }
+    // 29 Nov: one sway for all the trees, worked out each frame only for the trees on screen (each tree used to have its
+    // own endless tween: ~800 on the farm, all updated every frame even when far off screen)
+    if (this.swayers && !this.swayOn) {
+      this.swayOn = 1; let vis = [], k = 0;
+      const tick = (time) => {
+        const cam = this.cameras && this.cameras.main; if (!cam) return;
+        if (k-- <= 0) { k = 12; const v = cam.worldView, m = 80; vis = this.swayers.filter(([im]) => im.active && im.x > v.x - m && im.x < v.right + m && im.y > v.y - m && im.y < v.bottom + m + 120); }
+        for (const [im, per, ph] of vis) im.angle = .7 * Math.sin((time + ph) / per * Math.PI * 2);
+      };
+      this.events.on('update', tick);
+      this.events.once('shutdown', () => { this.events.off('update', tick); this.swayOn = 0; this.swayers = []; });
     }
   }
   makePlayer(sp) {
@@ -2293,7 +2375,8 @@ class World extends Phaser.Scene {
     if (p.moving) {
       // running boots and mounts change the pace (mounts.js)
       const fast = this.fastAt && this.fastAt(p.x, p.y), mm = this.moveMult = (typeof mtSpeed === 'function' ? mtSpeed(this, fast) : 1), sp = 5.2 * T * dt * (fast ? 1.25 : 1) * mm;
-      this.player.anims.timeScale = (fast ? 1.25 : 1) * Math.min(this.rideKey ? 1.5 : 1.3, mm);
+      // 29 Nov: the legs keep pace with the ground (they were capped at 1.3x, so boots and mounts slid along)
+      this.pRatio = (fast ? 1.25 : 1) * mm; this.player.anims.timeScale = Math.min(2.6, this.pRatio);
       const tx = p.x * T + 8, ty = p.y * T + 8, dx = tx - p.px, dy = ty - p.py, d = Math.hypot(dx, dy);
       if (d <= sp) { p.px = tx; p.py = ty; p.moving = false; this.arrived(); }
       else { p.px += dx / d * sp; p.py += dy / d * sp; }
@@ -2670,7 +2753,11 @@ Object.assign(World.prototype, {
   updateFollower(dt) {
     const f = this.fol; if (!f) return;
     if (f.moving) {
-      const tx = f.x * T + 8, ty = f.y * T + 8, dx = tx - f.px, dy = ty - f.py, d = Math.hypot(dx, dy), sp = 5.2 * T * 1.3 * dt * (d > 20 ? 1.8 : 1) * Math.max(1, this.moveMult || 1);
+      // 29 Nov: it walks at your pace (it used to dash at 1.3x, stop, dash again, with its legs at walking speed),
+      // speeding up only when it has fallen more than a tile behind, and its legs match its speed
+      const tx = f.x * T + 8, ty = f.y * T + 8, dx = tx - f.px, dy = ty - f.py, d = Math.hypot(dx, dy);
+      const ratio = (this.p.moving ? this.pRatio || 1 : 1.15) * (d > T ? 1 + (d - T) / T * .8 : 1), sp = 5.2 * T * dt * ratio;
+      f.spr.anims.timeScale = Math.min(2.6, ratio * 1.1);
       if (d <= sp) { f.px = tx; f.py = ty; f.moving = false; } else { f.px += dx / d * sp; f.py += dy / d * sp; }
       this.drawFollower();
       f.bob = 0;
@@ -16581,8 +16668,16 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
     }
     return { m, side, wid, spr, sh, x, y, dir: side !== 'foe' ? 'up' : 'down', cd: {}, stg: {}, dodgeT: 0, iframe: 0, stun: 0, protect: 0, dotT: 2, lunge: null, ai: { strafe: Math.random() < .5 ? 1 : -1, t: 0, dodgeT: 0, think: 0 }, r: Math.max(7, spr.displayWidth * .32) };
   }
+  function fDepth(f) {
+    const sc = st.sc, R = sc && sc.R, W = sc && sc.mw; let d = f.y + 1;
+    if (R && R.grass && W && typeof T !== 'undefined') { const cx = Math.floor(f.x / T), ry = Math.floor((f.y - 1) / T); for (const dx of [-1, 0, 1]) if ((R.grass[(ry + 1) * W + cx + dx] ?? -1) >= 0) d = Math.max(d, (ry + 1) * T + 15.7); }
+    return d;
+  }
   function place(f) {
-    f.spr.setPosition(Math.round(f.x), Math.round(f.y)); f.spr.setDepth(f.y + 24);   // in a fight they stand clear of the long grass in front, so you can always see them f.sh.setPosition(f.x, f.y - 1);
+    // 29 Nov: their shadow follows them again (the line that moved it had slipped into a comment, so shadows stayed where
+    // the fight started and the Fablemon looked like they floated), and they sort with the world like everything else
+    // (they were drawn 24px forward, over trees and roofs behind them); only long grass right in front is let through
+    f.spr.setPosition(Math.round(f.x), Math.round(f.y)); f.spr.setDepth(fDepth(f)); f.sh.setPosition(f.x, f.y - 1);
     if (f.ring) f.ring.setPosition(f.x, f.y - f.spr.displayHeight * .45);
     if (f.aura) f.aura.setPosition(f.x, f.y - 1);
   }
@@ -23131,6 +23226,8 @@ function bicon(n, cls) {
   const i = ['run', 'dodge', 'auto', 'swap', 'up_atk', 'up_def', 'up_spd', 'up_eatk', 'dn_atk', 'dn_def', 'dn_spd', 'dn_eatk', 'psn', 'brn', 'par', 'slp'].indexOf(n); if (i < 0) return '';
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
+// the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261129-1314</div>'); } } catch (e) {} return r; }; }
 
 </script>
 </body>

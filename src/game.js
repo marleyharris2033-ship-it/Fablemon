@@ -787,7 +787,7 @@ function slotHTML(i, s, extra = '') {
   const wb = s && s.id === 'can' ? `<span class="wb"><i style="width:${100 * S.water / canMax()}%"></i></span>` : '';
   return `<div class="slot ${extra}" data-i="${i}" title="${s ? ITEMS[s.id].name : ''}">${img}${n}${wb}</div>`;
 }
-function slotSize() { return Math.max(26, Math.min(40, Math.floor((Math.min(window.innerWidth, 620) - 40) / 12))); }
+function slotSize() { return Math.max(18, Math.min(40, Math.floor((Math.min(window.innerWidth, 640) - 64) / 12))); }   // 29 Nov: room for the wooden tray (it ran off narrow phones)
 function renderHotbar() {
   if (!S) return;
   const s = slotSize(); document.documentElement.style.setProperty('--s', s + 'px');
@@ -1343,10 +1343,35 @@ function houseTextures(sc) {
    World: shared player, movement, camera, tools feedback and clock.
    ====================================================================== */
 class World extends Phaser.Scene {
-  initWorld(mw, mh) { this.dressed = 0; this.mw = mw; this.mh = mh; this.paused = false; this.sleeping = false; scene = this; this.p = null; this.shadows = []; }
+  // 29 Nov: pictures well off screen are skipped when drawing (Phaser draws every object every frame otherwise; the farm
+  // has ~2,800, so it was the slowest place in the game). Only still pictures that scroll with the world are skipped, and
+  // only for the main camera; the check runs every few frames with a wide margin, so nothing pops in at the edges
+  startCull() {
+    if (this._cullOn) return; this._cullOn = 1; let k = 0;
+    const tick = () => {
+      if (k-- > 0) return; k = 5;
+      const cam = this.cameras && this.cameras.main; if (!cam) return;
+      const v = cam.worldView, m = 160, id = cam.id;
+      for (const o of this.children.list) {
+        if (o.type !== 'Image' || o.scrollFactorX !== 1 || o.noCull) continue;
+        const w = o.displayWidth, h = o.displayHeight, l = o.x - w * o.originX, t = o.y - h * o.originY;
+        const off = l > v.right + m || l + w < v.x - m || t > v.bottom + m || t + h < v.y - m;
+        if (off) o.cameraFilter |= id; else if (o.cameraFilter & id) o.cameraFilter &= ~id;
+      }
+    };
+    this.events.on('update', tick);
+    this.events.once('shutdown', () => { this.events.off('update', tick); this._cullOn = 0; });
+  }
+  initWorld(mw, mh) { this.startCull(); this.dressed = 0; this.mw = mw; this.mh = mh; this.paused = false; this.sleeping = false; scene = this; this.p = null; this.shadows = []; }
   standF(dir) { return DIRS.indexOf(dir) * (this.rideKey ? 4 : (this.walkCols || 4)); }   // (a ride sheet has 4 a row: mounts.js)
   /* soft ground shadows that follow their sprite, so things feel planted in the world */
-  shadow(spr, w, h, dx = 0) { const e = this.add.ellipse(Math.round(spr.x + dx), Math.round(spr.y - 1), w, h || Math.max(3, Math.round(w * .34)), 0x1a1206, .32).setDepth(1.5); this.shadows.push({ spr, e, dx }); return e; }
+  // 29 Nov: shadows are one shared ellipse picture (they were ~800 separate shapes on the farm, each drawn on its own,
+  // which made the farm the slowest place in the game on phones); pictures from the same texture draw together in one batch
+  shadow(spr, w, h, dx = 0) {
+    if (!this.textures.exists('shad')) { const c = document.createElement('canvas'); c.width = 64; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(32, 12, 31, 11, 0, 0, Math.PI * 2); g.fill(); this.textures.addCanvas('shad', c); }
+    const e = this.add.image(Math.round(spr.x + dx), Math.round(spr.y - 1), 'shad').setDisplaySize(w, h || Math.max(3, Math.round(w * .34))).setTint(0x1a1206).setAlpha(.32).setDepth(1.5);
+    this.shadows.push({ spr, e, dx }); return e;
+  }
   syncShadows() {
     for (let i = this.shadows.length - 1; i >= 0; i--) {
       const s = this.shadows[i];
@@ -1360,7 +1385,19 @@ class World extends Phaser.Scene {
       if (im.shadowed || im.noShadow) continue; im.shadowed = 1;
       const fr = im.frame && im.frame.name || '', tree = /tree|dead_tree/.test(fr);
       this.shadow(im, Math.min(150, Math.round(im.displayWidth * (tree ? .7 : .8))), tree ? 11 : 10);
-      if (tree && !im.swaying) { im.swaying = 1; this.tweens.add({ targets: im, angle: { from: -.7, to: .7 }, duration: 2600 + hash(im.x, im.y) * 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: hash(im.y, im.x) * 2000 }); }
+      if (tree && !im.swaying) { im.swaying = 1; this.swayers = this.swayers || []; this.swayers.push([im, 2 * (2600 + hash(im.x, im.y) * 1400), hash(im.y, im.x) * 6000]); }
+    }
+    // 29 Nov: one sway for all the trees, worked out each frame only for the trees on screen (each tree used to have its
+    // own endless tween: ~800 on the farm, all updated every frame even when far off screen)
+    if (this.swayers && !this.swayOn) {
+      this.swayOn = 1; let vis = [], k = 0;
+      const tick = (time) => {
+        const cam = this.cameras && this.cameras.main; if (!cam) return;
+        if (k-- <= 0) { k = 12; const v = cam.worldView, m = 80; vis = this.swayers.filter(([im]) => im.active && im.x > v.x - m && im.x < v.right + m && im.y > v.y - m && im.y < v.bottom + m + 120); }
+        for (const [im, per, ph] of vis) im.angle = .7 * Math.sin((time + ph) / per * Math.PI * 2);
+      };
+      this.events.on('update', tick);
+      this.events.once('shutdown', () => { this.events.off('update', tick); this.swayOn = 0; this.swayers = []; });
     }
   }
   makePlayer(sp) {
@@ -1501,7 +1538,8 @@ class World extends Phaser.Scene {
     if (p.moving) {
       // running boots and mounts change the pace (mounts.js)
       const fast = this.fastAt && this.fastAt(p.x, p.y), mm = this.moveMult = (typeof mtSpeed === 'function' ? mtSpeed(this, fast) : 1), sp = 5.2 * T * dt * (fast ? 1.25 : 1) * mm;
-      this.player.anims.timeScale = (fast ? 1.25 : 1) * Math.min(this.rideKey ? 1.5 : 1.3, mm);
+      // 29 Nov: the legs keep pace with the ground (they were capped at 1.3x, so boots and mounts slid along)
+      this.pRatio = (fast ? 1.25 : 1) * mm; this.player.anims.timeScale = Math.min(2.6, this.pRatio);
       const tx = p.x * T + 8, ty = p.y * T + 8, dx = tx - p.px, dy = ty - p.py, d = Math.hypot(dx, dy);
       if (d <= sp) { p.px = tx; p.py = ty; p.moving = false; this.arrived(); }
       else { p.px += dx / d * sp; p.py += dy / d * sp; }
@@ -1878,7 +1916,11 @@ Object.assign(World.prototype, {
   updateFollower(dt) {
     const f = this.fol; if (!f) return;
     if (f.moving) {
-      const tx = f.x * T + 8, ty = f.y * T + 8, dx = tx - f.px, dy = ty - f.py, d = Math.hypot(dx, dy), sp = 5.2 * T * 1.3 * dt * (d > 20 ? 1.8 : 1) * Math.max(1, this.moveMult || 1);
+      // 29 Nov: it walks at your pace (it used to dash at 1.3x, stop, dash again, with its legs at walking speed),
+      // speeding up only when it has fallen more than a tile behind, and its legs match its speed
+      const tx = f.x * T + 8, ty = f.y * T + 8, dx = tx - f.px, dy = ty - f.py, d = Math.hypot(dx, dy);
+      const ratio = (this.p.moving ? this.pRatio || 1 : 1.15) * (d > T ? 1 + (d - T) / T * .8 : 1), sp = 5.2 * T * dt * ratio;
+      f.spr.anims.timeScale = Math.min(2.6, ratio * 1.1);
       if (d <= sp) { f.px = tx; f.py = ty; f.moving = false; } else { f.px += dx / d * sp; f.py += dy / d * sp; }
       this.drawFollower();
       f.bob = 0;

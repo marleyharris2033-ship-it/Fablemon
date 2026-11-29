@@ -121,8 +121,16 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
     }
     return { m, side, wid, spr, sh, x, y, dir: side !== 'foe' ? 'up' : 'down', cd: {}, stg: {}, dodgeT: 0, iframe: 0, stun: 0, protect: 0, dotT: 2, lunge: null, ai: { strafe: Math.random() < .5 ? 1 : -1, t: 0, dodgeT: 0, think: 0 }, r: Math.max(7, spr.displayWidth * .32) };
   }
+  function fDepth(f) {
+    const sc = st.sc, R = sc && sc.R, W = sc && sc.mw; let d = f.y + 1;
+    if (R && R.grass && W && typeof T !== 'undefined') { const cx = Math.floor(f.x / T), ry = Math.floor((f.y - 1) / T); for (const dx of [-1, 0, 1]) if ((R.grass[(ry + 1) * W + cx + dx] ?? -1) >= 0) d = Math.max(d, (ry + 1) * T + 15.7); }
+    return d;
+  }
   function place(f) {
-    f.spr.setPosition(Math.round(f.x), Math.round(f.y)); f.spr.setDepth(f.y + 24);   // in a fight they stand clear of the long grass in front, so you can always see them f.sh.setPosition(f.x, f.y - 1);
+    // 29 Nov: their shadow follows them again (the line that moved it had slipped into a comment, so shadows stayed where
+    // the fight started and the Fablemon looked like they floated), and they sort with the world like everything else
+    // (they were drawn 24px forward, over trees and roofs behind them); only long grass right in front is let through
+    f.spr.setPosition(Math.round(f.x), Math.round(f.y)); f.spr.setDepth(fDepth(f)); f.sh.setPosition(f.x, f.y - 1);
     if (f.ring) f.ring.setPosition(f.x, f.y - f.spr.displayHeight * .45);
     if (f.aura) f.aura.setPosition(f.x, f.y - 1);
   }
