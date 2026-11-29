@@ -37,9 +37,18 @@ split = open(tmp).read().replace(tag, '<script>' + phaser + '</script>'); os.rem
 ART = json.load(open(os.path.join(DOCS, 'a', 'files.json')))
 for f in os.listdir(os.path.join(DOCS, 'a')):   # art no longer used (by this build or the one before it)
     if f != 'files.json' and 'a/' + f not in ART and 'a/' + f not in PREV: os.remove(os.path.join(DOCS, 'a', f))
+# itch takes at most 1000 files in a zip (29 Nov: the UI kit took us to 1045), so the smallest pictures go inside the
+# itch page itself as data, keeping the zip at 800 files or fewer with room to grow
+import base64
+MIME = {'webp': 'image/webp', 'png': 'image/png', 'jpg': 'image/jpeg', 'woff': 'font/woff'}
+itch, keep = split, sorted(ART, key=lambda f: os.path.getsize(os.path.join(DOCS, f)))
+inline = keep[:max(0, len(keep) + 1 - 800)]
+for f in inline:
+    data = base64.b64encode(open(os.path.join(DOCS, f), 'rb').read()).decode()
+    itch = itch.replace(f, f'data:{MIME.get(f.rsplit(".", 1)[-1], "application/octet-stream")};base64,{data}')
 with zipfile.ZipFile(os.path.join(DOCS, 'downloads', 'Fablemon_itch.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    z.writestr('index.html', split)
-    for f in ART: z.write(os.path.join(DOCS, f), f, compress_type=zipfile.ZIP_STORED)   # already compressed pictures
+    z.writestr('index.html', itch)
+    for f in keep[len(inline):]: z.write(os.path.join(DOCS, f), f, compress_type=zipfile.ZIP_STORED)   # already compressed pictures
 # the installable web app: same game plus a manifest, icons and a service worker
 version = time.strftime('%Y%m%d-%H%M%S')
 head = f'''<link rel="manifest" href="manifest.webmanifest?v={version}">
