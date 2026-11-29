@@ -1405,9 +1405,9 @@ class World extends Phaser.Scene {
     // walk sheets: 4 columns (stand, step, stand, step) or a richer 6–8 frame cycle (column 0 is the standing pose)
     const cols = (this.textures.get('walk').frameTotal - 1) / 4; this.walkCols = cols;   // frames per direction (the sheet may be high-detail)
     // the full HD farmer (29 Nov): 17 a row, column 0 standing, then the walk cycle (16 frames front and back, 14 side),
-    // played at 2.5 cycles a second at walking pace (two steps a cycle), with idle breathing when standing
+    // played at 30 frames a second (every 2nd frame at 60Hz, every 4th at 120Hz, so each pose is held evenly), with idle breathing
     const N = cols === 17 ? { down: 16, left: 14, right: 14, up: 16 } : null;
-    for (let r = 0; r < 4; r++) { const k = 'walk_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('walk', { frames: N ? Array.from({ length: N[DIRS[r]] }, (_, i) => r * cols + 1 + i) : cols >= 6 ? Array.from({ length: cols }, (_, i) => r * cols + i) : [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: N ? N[DIRS[r]] * 2.5 : cols >= 6 ? 18 : 9, repeat: -1 }); }
+    for (let r = 0; r < 4; r++) { const k = 'walk_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('walk', { frames: N ? Array.from({ length: N[DIRS[r]] }, (_, i) => r * cols + 1 + i) : cols >= 6 ? Array.from({ length: cols }, (_, i) => r * cols + i) : [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: N ? 30 : cols >= 6 ? 18 : 9, repeat: -1 }); }
     if (this.textures.exists('fidle')) for (let r = 0; r < 4; r++) { const k = 'idle_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('fidle', { frames: [0, 1, 2, 3, 4, 5, 6, 7].map(i => r * 8 + i) }), frameRate: 5, repeat: -1 }); }
     this.player = this.add.sprite(0, 0, 'walk', 0).setOrigin(.5, 1);
     this.toolSpr = this.add.sprite(0, 0, 'tools', 0).setOrigin(.5, 46 / 48).setVisible(false);

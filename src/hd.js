@@ -110,12 +110,13 @@ function hdFarmerLoad(loader) {
   if (!HD_FARMER) return false;
   const src = typeof LOOK_SRC !== 'undefined' && LOOK_SRC ? LOOK_SRC : { walk: HDW.farmer_walk.img, tools: HDW.farmer_tools.img };   // the chosen farmer (look.js)
   const tk = src.tk || 6; HD_TK = tk;
-  loader.spritesheet('walk', src.walk, { frameWidth: 24 * 6, frameHeight: 32 * 6 });
+  const [ww, wh] = src.wcell || [24, 32];   // the full HD farmer's walk frames are 32 x 34
+  loader.spritesheet('walk', src.walk, { frameWidth: ww * 6, frameHeight: wh * 6 });
   loader.spritesheet('tools', src.tools, { frameWidth: 40 * tk, frameHeight: 48 * tk });
   // the full HD farmer's extra sheets (29 Nov): idle, extra actions, riding poses
-  if (src.idle) loader.spritesheet('fidle', src.idle, { frameWidth: 24 * 6, frameHeight: 32 * 6 });
+  if (src.idle) loader.spritesheet('fidle', src.idle, { frameWidth: ww * 6, frameHeight: wh * 6 });
   if (src.fx) loader.spritesheet('fx', src.fx, { frameWidth: 40 * 5, frameHeight: 48 * 5 });
-  if (src.ride) loader.spritesheet('fride', src.ride, { frameWidth: 24 * 6, frameHeight: 32 * 6 });
+  if (src.ride) loader.spritesheet('fride', src.ride, { frameWidth: ww * 6, frameHeight: wh * 6 });
   return true;
 }
 let HD_TK = 6;

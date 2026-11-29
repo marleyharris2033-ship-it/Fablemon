@@ -42,6 +42,11 @@ def boots_x(o):
     return xs.mean() if len(xs) else m.shape[1] / 2
 
 
+def head_x(o):
+    """the middle of the hat and head (top quarter of the figure): walking, this is what should glide along evenly"""
+    m = o['mask']; h = m.shape[0]; ys, xs = np.where(m[:int(h * .25)]); return xs.mean() if len(xs) else m.shape[1] / 2
+
+
 def place(o, s, W, Hh, cx, bottom, flip=False, anchor=None):
     im = H.soft(o, s)
     if flip: im = im.transpose(Image.FLIP_LEFT_RIGHT)
@@ -62,7 +67,7 @@ def strip(frames, cols, W, Hh):
 def main():
     K6, K5 = 6, 5
     s6, s5 = HEIGHT * K6 / STAND, HEIGHT * K5 / STAND
-    FW, FH = 24 * K6, 32 * K6
+    FW, FH = 32 * K6, 34 * K6   # (30 Nov: roomier than the old 24 x 32, so swinging feet and the hat brim are never clipped)
     wd, ws, wu, idle = sheet('walk_down'), sheet('walk_side'), sheet('walk_up'), sheet('actions/01_Idle')
     cyc = lambda g: [g[r][c] for r in range(4) for c in range(4)]
     # idle frames per direction (8 each): front = rows 1-2; side = row 3 (drawn facing left) and back, each ping-ponged
@@ -77,10 +82,12 @@ def main():
         else: w, fl_w = walk[d], False
         if d == 'left': i, fl_i = idl['right'], True
         else: i, fl_i = idl[d], False
-        fr = [place(o, s6, FW, FH, FW / 2, G, fl_w) for o in w]
+        # 30 Nov: walk and idle frames are lined up on the head, not the boots (on the boots the body slid back and forth
+        # up to 7 game pixels as the stride changed, which looked janky); the feet now swing under a steady body
+        fr = [place(o, s6, FW, FH, FW / 2, G, fl_w, head_x(o)) for o in w]
         fr += fr[-1:] * (16 - len(fr))                 # rows are 16 long; the game reads the real length from WALK2_N
-        rows_w += [place(i[0], s6, FW, FH, FW / 2, G, fl_i)] + fr
-        rows_i += [place(o, s6, FW, FH, FW / 2, G, fl_i) for o in i]
+        rows_w += [place(i[0], s6, FW, FH, FW / 2, G, fl_i, head_x(i[0]))] + fr
+        rows_i += [place(o, s6, FW, FH, FW / 2, G, fl_i, head_x(o)) for o in i]
     strip(rows_w, 17, FW, FH).save(OUT + 'farmer2_walk.webp', 'WEBP', quality=90, method=6)
     strip(rows_i, 8, FW, FH).save(OUT + 'farmer2_idle.webp', 'WEBP', quality=90, method=6)
 
