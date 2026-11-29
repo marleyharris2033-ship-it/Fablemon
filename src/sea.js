@@ -271,7 +271,7 @@ function seaSetup(sc) {
 }
 function seaFrame(sc, dt) {
   const b = sc.boatSpr, p = sc.p; if (!b || !p) return;
-  sc.player.setVisible(false); if (sc.fol) sc.fol.spr.setVisible(false);
+  PS.hide(sc, 'boat'); if (sc.fol) sc.fol.spr.setVisible(false);   // on the water you're the boat
   const k = 'sail_' + p.dir; if (b.anims.currentAnim?.key !== k) b.play(k);
   b.setPosition(sc.player.x, sc.player.y + 5).setDepth(sc.player.depth);
   // torrent foam drifts the way the water runs

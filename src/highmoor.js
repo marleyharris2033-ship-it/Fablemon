@@ -258,7 +258,7 @@ function windArrive(sc, x, y) {
 }
 function glide(sc, x0, y0, x1, y1, d) {
   const p = sc.p; p.path = []; p.pending = null; sc.gliding = true; sc.paused = true;
-  p.dir = { N: 'up', S: 'down', E: 'right', W: 'left' }[d]; sc.player.stop(); sc.player.setFrame(sc.standF(p.dir));
+  PS.stand(sc, { N: 'up', S: 'down', E: 'right', W: 'left' }[d]);
   if (sc.fol) sc.fol.spr.setVisible(false);
   Sound.play('gust');
   const dist = Math.abs(x1 - x0) + Math.abs(y1 - y0), sx = x0 * T + 8, sy = y0 * T + 8, ex = x1 * T + 8, ey = y1 * T + 8, hgt = 10 + dist * 1.6;

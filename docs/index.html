@@ -12,7 +12,7 @@
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
-    var rep = 'Fablemon build 20261129-1506\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    var rep = 'Fablemon build 20261129-2142\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
     d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
@@ -574,15 +574,15 @@ body:has(.modal.show) #toast,body:has(#battle.show) #toast{top:auto !important;b
 }
 @media (orientation:landscape) and (min-width:900px) and (min-height:700px) and (max-height:899px){ #rtbMoves{width:min(calc(100vw / 1.3 - 236px),640px) !important} }
 </style>
-<link rel="manifest" href="manifest.webmanifest?v=20261129-150604">
-<link rel="apple-touch-icon" href="icon-180.png?v=20261129-150604">
-<link rel="icon" type="image/png" href="icon-192.png?v=20261129-150604">
+<link rel="manifest" href="manifest.webmanifest?v=20261129-214225">
+<link rel="apple-touch-icon" href="icon-180.png?v=20261129-214225">
+<link rel="icon" type="image/png" href="icon-192.png?v=20261129-214225">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Fablemon">
 <meta name="theme-color" content="#1f2a1e">
-<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261129-150604').catch(() => {}));
+<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261129-214225').catch(() => {}));
   // a new version took over: on the title screen, load it now; mid-game, leave it for next time
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (typeof S === 'undefined' || !S) location.reload(); });
   // 26 Nov: fetch the rest of the art for offline play only after a minute in the game, so it doesn't slow the first start
@@ -2261,7 +2261,7 @@ class World extends Phaser.Scene {
     this.p = { x: sp.x, y: sp.y, dir: sp.dir || 'down', moving: false, path: [], pending: null, busy: 0, steps: 0 };
     // a save made where a map has since changed (Sluice Fen's channels moved, 28 Nov) could start in water: step to the nearest open tile
     try { if (this.R && this.R.blocked && !this.passable(this.p.x, this.p.y)) for (let r = 1, done = 0; r < 12 && !done; r++) for (let dy = -r; dy <= r && !done; dy++) for (let dx = -r; dx <= r && !done; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && this.passable(this.p.x + dx, this.p.y + dy)) { this.p.x += dx; this.p.y += dy; done = 1; } } catch (e) {}
-    this.placePlayer(); this.player.setFrame(this.standF(this.p.dir));
+    this.placePlayer(); this.pst = null; PS.stand(this, this.p.dir);
     this.shadow(this.player, 14, 6);
     this.makeFollower();
     this.dressTall();
@@ -2304,7 +2304,7 @@ class World extends Phaser.Scene {
   face(x, y) {
     const p = this.p, dx = x - p.x, dy = y - p.y;
     if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? 'right' : 'left'; else if (dy) p.dir = dy > 0 ? 'down' : 'up';
-    this.player.setFrame(this.standF(p.dir));
+    PS.stand(this, p.dir);
   }
   // wind-up, strike, settle: one pose, three beats
   /* seasonal props: any axe, pickaxe, hoe or scythe clears one away (nothing drops) */
@@ -2325,7 +2325,7 @@ class World extends Phaser.Scene {
     S.energy -= cost; updateHUD();
     p.busy = .36;
     const [fx, fy] = DV[p.dir], bx = this.player.x, by = this.player.y - 1;
-    this.player.setVisible(false);
+    PS.tool(this, true);
     if (HD_FARMER) {   // four-frame swing: ready, raise, strike, follow-through (hd.js)
       const base = (({ hoe: 0, can: 1, axe: 2, scythe: 2, pickaxe: 3 })[tool] * 4 + DIRS.indexOf(p.dir)) * 4;
       this.toolSpr.setFrame(base).setPosition(bx, by + 1).setDepth(this.player.depth).setVisible(true);
@@ -2336,7 +2336,7 @@ class World extends Phaser.Scene {
     this.tweens.add({ targets: this.toolSpr, x: bx, y: by, duration: 90, delay: 230 });
     }
     this.time.delayedCall(170, cb);
-    this.time.delayedCall(345, () => { this.toolSpr.setVisible(false); this.player.setVisible(true); });
+    this.time.delayedCall(345, () => { this.toolSpr.setVisible(false); PS.tool(this, false); });
     return true;
   }
   floatText(txt, x, y) {
@@ -2391,7 +2391,7 @@ class World extends Phaser.Scene {
       // running boots and mounts change the pace (mounts.js)
       const fast = this.fastAt && this.fastAt(p.x, p.y), mm = this.moveMult = (typeof mtSpeed === 'function' ? mtSpeed(this, fast) : 1), sp = 5.2 * T * dt * (fast ? 1.25 : 1) * mm;
       // 29 Nov: the legs keep pace with the ground (they were capped at 1.3x, so boots and mounts slid along)
-      this.pRatio = (fast ? 1.25 : 1) * mm; this.player.anims.timeScale = Math.min(2.6, this.pRatio);
+      this.pRatio = (fast ? 1.25 : 1) * mm; PS.walk(this, this.pRatio);
       const tx = p.x * T + 8, ty = p.y * T + 8, dx = tx - p.px, dy = ty - p.py, d = Math.hypot(dx, dy);
       if (d <= sp) { p.px = tx; p.py = ty; p.moving = false; this.arrived(); }
       else { p.px += dx / d * sp; p.py += dy / d * sp; }
@@ -2414,7 +2414,7 @@ class World extends Phaser.Scene {
         p.pending = null; p.path = []; p.lastTarget = null;
         // a light push or a quick tap only turns you; keep pushing to walk
         const light = !dir && joy.active && Math.hypot(joy.dx, joy.dy) < .65;
-        if (jd[0] !== p.dir && (p.idleT || 0) > .12) { p.dir = jd[0]; this.player.setFrame(this.standF(p.dir)); p.turnT = .18; }
+        if (jd[0] !== p.dir && (p.idleT || 0) > .12) { PS.stand(this, jd[0]); p.turnT = .18; }
         else if (p.turnT > 0) p.turnT -= dt;
         else if (!light) {
           const cands = [];
@@ -2435,9 +2435,9 @@ class World extends Phaser.Scene {
       this.followStep(p.x, p.y, next.x, next.y);
       p.x = next.x; p.y = next.y; p.moving = true; p.idleT = 0;
       Sound.play('step', p.steps++); if (typeof mtStep === 'function') mtStep(this, next.x, next.y);
-      const wk = (this.rideKey || 'walk_') + p.dir; if (this.player.anims.currentAnim?.key !== wk || !this.player.anims.isPlaying) this.player.play(wk);
+      PS.walk(this, this.pRatio || 1);
     } else if (!p.moving) {
-      if (this.player.anims.isPlaying) { this.player.stop(); this.player.setFrame(this.standF(p.dir)); }
+      PS.settle(this); PS.tick(this, dt);
       if ((this.keys.SPACE.isDown || this.keys.E.isDown || actHeld) && !(p.busy > 0)) this.actFacing();
       if (this.holding && this.holding.isDown && p.lastTarget && !(p.busy > 0) && p.lastTarget.d && !p.lastTarget.d.gone && !p.path.length) this.tapGoal(p.lastTarget);
     }
@@ -5742,7 +5742,7 @@ class Route extends World {
   }
   async challenge(t, steps) {
     const p = this.p; this.paused = true; p.path = []; p.pending = null;
-    if (this.player.anims.isPlaying) { this.player.stop(); this.player.setFrame(this.standF(p.dir)); }
+    PS.stand(this);
     const mark = this.add.text(t.px, t.py - 20, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     Sound.play('encounter');
     await new Promise(r => this.time.delayedCall(650, r)); mark.destroy();
@@ -7941,11 +7941,11 @@ class Crag extends Route {
     const cart = this.add.image(c.x * T + 8, c.y * T + 15, this.cartTex(path[0].d)).setOrigin(.5, 1);
     let i = 0, px = c.x * T + 8, py = c.y * T + 8;
     const setPos = () => { cart.setPosition(Math.round(px), Math.round(py) + 7).setDepth(py + 9); this.player.setPosition(Math.round(px), Math.round(py) + 2).setDepth(py + 8); };
-    this.player.setFrame(this.standF(p.dir));
+    PS.stand(this, p.dir);
     const step = () => {
       if (++i >= path.length) return arrive();
       const q = path[i], prev = path[i - 1]; cart.setTexture(this.cartTex(prev.d));
-      p.dir = { N: 'up', S: 'down', E: 'right', W: 'left' }[prev.d]; this.player.setFrame(this.standF(p.dir));
+      PS.stand(this, { N: 'up', S: 'down', E: 'right', W: 'left' }[prev.d]);
       if (i % 2) Sound.play('step', i);
       this.tweens.add({ targets: { v: 0 }, v: 1, duration: 95, onUpdate: tw => { const v = tw.getValue(); px = (prev.x + (q.x - prev.x) * v) * T + 8; py = (prev.y + (q.y - prev.y) * v) * T + 8; setPos(); }, onComplete: step });
     };
@@ -7955,7 +7955,7 @@ class Crag extends Route {
       // step off onto the platform beside the stop
       const off = Object.values(CDV).map(([dx, dy]) => ({ x: end.x + dx, y: end.y + dy })).find(q => this.passable(q.x, q.y) && !RAILS.includes(this.R.kind[q.y * RW + q.x])) || { x: c.x, y: c.y + 1 };
       p.x = off.x; p.y = off.y; p.px = off.x * T + 8; p.py = off.y * T + 8; p.dir = off.x > end.x ? 'right' : off.x < end.x ? 'left' : off.y > end.y ? 'down' : 'up';
-      this.placePlayer(); this.player.setFrame(this.standF(p.dir));
+      this.placePlayer(); PS.stand(this, p.dir);
       if (this.refreshFollower) this.refreshFollower();
       this.paused = false; p.busy = .3; this.arriveHook(p.x, p.y);
     };
@@ -8970,7 +8970,7 @@ function seaSetup(sc) {
 }
 function seaFrame(sc, dt) {
   const b = sc.boatSpr, p = sc.p; if (!b || !p) return;
-  sc.player.setVisible(false); if (sc.fol) sc.fol.spr.setVisible(false);
+  PS.hide(sc, 'boat'); if (sc.fol) sc.fol.spr.setVisible(false);   // on the water you're the boat
   const k = 'sail_' + p.dir; if (b.anims.currentAnim?.key !== k) b.play(k);
   b.setPosition(sc.player.x, sc.player.y + 5).setDepth(sc.player.depth);
   // torrent foam drifts the way the water runs
@@ -9814,7 +9814,7 @@ function windArrive(sc, x, y) {
 }
 function glide(sc, x0, y0, x1, y1, d) {
   const p = sc.p; p.path = []; p.pending = null; sc.gliding = true; sc.paused = true;
-  p.dir = { N: 'up', S: 'down', E: 'right', W: 'left' }[d]; sc.player.stop(); sc.player.setFrame(sc.standF(p.dir));
+  PS.stand(sc, { N: 'up', S: 'down', E: 'right', W: 'left' }[d]);
   if (sc.fol) sc.fol.spr.setVisible(false);
   Sound.play('gust');
   const dist = Math.abs(x1 - x0) + Math.abs(y1 - y0), sx = x0 * T + 8, sy = y0 * T + 8, ex = x1 * T + 8, ey = y1 * T + 8, hgt = 10 + dist * 1.6;
@@ -17171,11 +17171,8 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
     if (st.B.y1 - st.B.y0 < 100) st.B.y1 = st.B.y0 + 100;
     st.W = st.B.x1 + st.B.x0; st.H = st.B.y1 + st.B.y0;   // (the middle, for the shy ones' escape)
     clearStage(sc, true); if (pl) { st.plWas = { x: pl.x, y: pl.y, d: pl.depth }; pl.setDepth(pl.y + 1);
-      // 29 Nov (playtest feedback): you stop walking and stand facing the fight (a fight that began mid-step left your legs
-      // walking on the spot for the whole battle, as the world's update is paused while it runs)
-      try { const ax = at.x - pl.x, ay = at.y - pl.y, fd = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : (ay > 0 ? 'down' : 'up'); pl.anims && pl.anims.stop(); if (sc.standF) pl.setFrame(sc.standF(fd)); } catch (e) {}
-      // 29 Nov (the user's call): your farmer steps out of sight for the fight, wild or trainer, and is back when it ends
-      st.plHid = pl.visible; pl.setVisible(false); if (sc.toolSpr) sc.toolSpr.setVisible(false); if (sc.mtSprs) for (const o of sc.mtSprs) if (o && o.setVisible) { o._rtbVis = o.visible; o.setVisible(false); } const tr = st.keep || at, u = dxy(pl, tr);   // trainers: you step back a few paces so there's room; wild ones: just a step
+      PS.battle(sc, true, at);   // the farmer's state system: stop, face the fight, step out of sight (pstate.js)
+      const tr = st.keep || at, u = dxy(pl, tr);   // trainers: you step back a few paces so there's room; wild ones: just a step
       let bx = pl.x - dxy(at, pl)[0] * 12, by = pl.y - dxy(at, pl)[1] * 12;
       if (st.T) for (const dd of [92, 76, 60, 44, 28, 12]) { const tx = pl.x + u[0] * dd, ty = pl.y + u[1] * dd; if (!solid(tx, ty) && tx > st.B.x0 && tx < st.B.x1 && ty > st.B.y0 && ty < st.B.y1) { bx = tx; by = ty; break; } }
       if (!solid(bx, by)) { sc.tweens.add({ targets: pl, x: bx, y: by, duration: st.T ? 320 : 200 }); if (st.T) { px = bx; py = by; } }
@@ -17232,7 +17229,7 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
     for (const f of [done.me, done.foe, done.ally]) if (f) { if (f.ring) f.ring.destroy(); if (f.aura) f.aura.destroy(); f.sh.destroy(); f.spr.destroy(); }
     const was = st; st = done; clearStage(sc, false); st = was;
     if (done.plWas && sc.player && sc.player.active) sc.player.setPosition(done.plWas.x, done.plWas.y).setDepth(done.plWas.d);
-    if (sc.player && sc.player.active && done.plHid !== undefined) { sc.player.setVisible(done.plHid !== false); if (sc.mtSprs) for (const o of sc.mtSprs) if (o && o.active && o._rtbVis !== undefined) { o.setVisible(o._rtbVis); delete o._rtbVis; } if (sc.syncShadows) sc.syncShadows(); }
+    PS.battle(sc, false);   // back in sight, standing
     const cam = sc.cameras.main, fol = done.camWas && done.camWas.follow;
     if (fol && fol.active) { cam.startFollow(fol, true, .12, .12); later(sc, 700, () => { if (cam._follow === fol) cam.setLerp(done.camWas.lx, done.camWas.ly); }); }
   }
@@ -19521,12 +19518,10 @@ function mtApply(sc, on) {
     if (!monReady(sc, D.sp, () => { if (sc.sys && sc.sys.isActive()) sc.rideWant = null; })) return;   // its sheet is on the way
     const key = mtRideTex(sc, m.id);
     sc.rideKey = key + '_'; sc.rideId = m.id;
-    sc.player.stop(); sc.player.setTexture(key, DIRS.indexOf(sc.p.dir) * 4).setScale(1 / MT_R);
-    if (sh) { sh.e.width = 30; sh.e.height = 9; sh.e.setSize && sh.e.setSize(30, 9); }
+    PS.ride(sc, key);
   } else {
     sc.rideKey = null; sc.rideId = null;
-    sc.player.stop(); sc.player.setTexture('walk', sc.standF(sc.p.dir)).setScale(1);
-    if (sh) { sh.e.setSize && sh.e.setSize(14, 6); }
+    PS.ride(sc, null);
   }
   sc.placePlayer(); mtPost(sc);
 }
@@ -19579,7 +19574,7 @@ function mtLeap(sc, m, cost) {
   const x0 = p.px ?? p.x * T + 8, y0 = p.py ?? p.y * T + 8, x1 = land.x * T + 8, y1 = land.y * T + 8, H = 12 + 4 * Math.hypot(land.x - p.x, land.y - p.y);
   const sh = (sc.shadows || []).find(s => s.spr === sc.player), ghost = { x: sc.player.x, y: sc.player.y, active: true, visible: true };
   if (sh) sh.spr = ghost;
-  sc.hopping = true; p.path = []; p.pending = null; p.busy = 9; sc.player.stop(); sc.player.setFrame(DIRS.indexOf(p.dir) * 4 + 1);
+  sc.hopping = true; p.path = []; p.pending = null; p.busy = 9; PS.pose(sc, DIRS.indexOf(p.dir) * 4 + 1);
   Sound.play('pop', 0);
   const o = { t: 0 };
   sc.tweens.add({ targets: o, t: 1, duration: 300 + 50 * Math.hypot(land.x - p.x, land.y - p.y), ease: 'Sine.inOut',
@@ -19589,7 +19584,7 @@ function mtLeap(sc, m, cost) {
     },
     onComplete: () => {
       if (sh) sh.spr = sc.player;
-      p.x = land.x; p.y = land.y; p.px = x1; p.py = y1; sc.placePlayer(); sc.player.setFrame(DIRS.indexOf(p.dir) * 4);
+      p.x = land.x; p.y = land.y; p.px = x1; p.py = y1; sc.placePlayer(); PS.pose(sc, DIRS.indexOf(p.dir) * 4);
       sc.hopping = false; p.busy = 0; Sound.play('step', 1); sc.cameras.main.shake(70, .003);
       // your Fablemon catches up
       const f = sc.fol; if (f) { const bx = land.x - dx, by = land.y - dy, ok = sc.passable(bx, by); f.x = ok ? bx : land.x; f.y = ok ? by : land.y; f.px = f.x * T + 8; f.py = f.y * T + 8; f.trail = []; f.moving = false; sc.drawFollower(); }
@@ -19609,7 +19604,7 @@ function mtGlide(sc, m, cost) {
   let dir = p.dir; { const [dx, dy] = DV[dir], nx = p.x + dx, ny = p.y + dy; if (nx < 0 || ny < 0 || nx >= sc.mw || ny >= sc.mh) { toast('No room to glide there.', 1300); return; } }
   MT.st -= cost; if (++m.uses % 3 === 0) mtRaise(m, 'sta');
   const sh = (sc.shadows || []).find(s => s.spr === sc.player), ghost = { x: sc.player.x, y: sc.player.y, active: true, visible: true }; if (sh) sh.spr = ghost;
-  sc.hopping = true; p.path = []; p.pending = null; p.busy = 99; sc.player.stop();
+  sc.hopping = true; p.path = []; p.pending = null; p.busy = 99; PS.pose(sc, sc.player.frame.name);
   const trail = [{ x: p.x, y: p.y }]; let steps = 0, lift = 0, cur = { x: p.x, y: p.y };
   Sound.play('pop', 1); mtPuff(sc, 0xe8e0ff);
   const draw = () => { sc.placePlayer(); ghost.x = sc.player.x; ghost.y = sc.player.y; sc.player.y -= lift + Math.sin(sc.time.now / 120) * 1.2; sc.player.setDepth(ghost.y + 20); };
@@ -19617,7 +19612,7 @@ function mtGlide(sc, m, cost) {
     sc.tweens.add({ targets: o, t: 1, duration: ms, onUpdate: () => { p.px = x0 + (x1 - x0) * o.t; p.py = y0 + (y1 - y0) * o.t; draw(); }, onComplete: then }); };
   const finish = at => {
     const up = { v: lift }; sc.tweens.add({ targets: up, v: 0, duration: 140, onUpdate: () => { lift = up.v; draw(); }, onComplete: () => {
-      if (sh) sh.spr = sc.player; p.x = at.x; p.y = at.y; p.px = at.x * T + 8; p.py = at.y * T + 8; sc.placePlayer(); sc.player.setFrame(DIRS.indexOf(p.dir) * 4);
+      if (sh) sh.spr = sc.player; p.x = at.x; p.y = at.y; p.px = at.x * T + 8; p.py = at.y * T + 8; sc.placePlayer(); PS.pose(sc, DIRS.indexOf(p.dir) * 4);
       sc.hopping = false; p.busy = 0; Sound.play('step', 1);
       const f = sc.fol; if (f) { const [dx, dy] = DV[p.dir], bx = at.x - dx, by = at.y - dy, ok = sc.passable(bx, by); f.x = ok ? bx : at.x; f.y = ok ? by : at.y; f.px = f.x * T + 8; f.py = f.y * T + 8; f.trail = []; f.moving = false; sc.drawFollower(); }
       if (at.x !== start.x || at.y !== start.y) sc.arriveHook && sc.arriveHook(p.x, p.y);
@@ -19634,7 +19629,7 @@ function mtGlide(sc, m, cost) {
     const want = mtInputDir(sc), back = want && DV[want][0] === -DV[dir][0] && DV[want][1] === -DV[dir][1]; if (want && !back) dir = want;   // steer, but no doubling back
     const [dx, dy] = DV[dir], nx = cur.x + dx, ny = cur.y + dy;
     if (steps >= max || nx < 0 || ny < 0 || nx >= sc.mw || ny >= sc.mh) return land();
-    steps++; p.dir = dir; sc.player.setFrame(DIRS.indexOf(dir) * 4 + 1);
+    steps++; p.dir = dir; PS.pose(sc, DIRS.indexOf(dir) * 4 + 1);
     fly({ x: nx, y: ny }, 190, () => { cur = { x: nx, y: ny }; trail.push(cur); step(); });
   };
   const up = { v: 0 }; sc.tweens.add({ targets: up, v: 9, duration: 140, onUpdate: () => { lift = up.v; draw(); }, onComplete: step });
@@ -23254,7 +23249,88 @@ function bicon(n, cls) {
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
 // the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
-{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261129-1506</div>'); } } catch (e) {} return r; }; }
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261129-2142</div>'); } } catch (e) {} return r; }; }
+
+/* ===== The farmer's states (29 Nov 2026)
+   One place owns the farmer's look: which animation plays, which way they face, and whether they can be seen.
+   Everything else asks for a state instead of changing the sprite itself:
+     PS.walk(sc, speed)   walking (or riding, when a mount is on): the legs keep pace with the ground
+     PS.settle(sc)        each still frame: a finished walk or pose becomes a stand
+     PS.stand(sc, dir)    standing still; after a few seconds an idle animation plays, if the art has one ('idle_<dir>')
+     PS.pose(sc, frame)   a held frame (mount hops, ledge jumps)
+     PS.tool(sc, on)      using a tool: the farmer is swapped for the tool-swing sprite
+     PS.battle(sc, on, at) a live battle: they stop, face the fight, and step out of sight until it ends
+     PS.hide/PS.show(sc, why)  anything else that hides them (the boat); they're seen only when nothing is hiding them
+     PS.ride(sc, key)     getting on (texture key) or off (null) a mount
+   State lives on the scene (sc.pst), so it starts fresh with every area. */
+const PS = {
+  HIDE: { tool: {}, battle: { mount: 1 }, boat: { mount: 1 }, cutscene: { mount: 1 } },
+  st(sc) { return sc.pst || (sc.pst = { state: 'idle', dir: null, hide: new Set(), idleT: 0 }); },
+  get(sc) { return PS.st(sc).state; },
+  ok(sc) { return sc && sc.player && sc.player.active; },
+
+  // ---- seen or not
+  hide(sc, why) { const s = PS.st(sc); if (s.hide.has(why)) return; s.hide.add(why); PS._vis(sc); },
+  show(sc, why) { const s = PS.st(sc); if (!s.hide.has(why)) return; s.hide.delete(why); PS._vis(sc); },
+  hidden(sc) { return PS.st(sc).hide.size > 0; },
+  _vis(sc) {
+    if (!PS.ok(sc)) return; const s = PS.st(sc), on = !s.hide.size, mt = [...s.hide].some(w => (PS.HIDE[w] || {}).mount);
+    sc.player.setVisible(on);
+    for (const o of sc.mtSprs || []) {   // a mount's own sprites go with the rider for hides that ask for it
+      if (!o || !o.active || !o.setVisible) continue;
+      if (mt && o._psVis === undefined) { o._psVis = o.visible; o.setVisible(false); }
+      else if (!mt && o._psVis !== undefined) { o.setVisible(o._psVis); delete o._psVis; }
+    }
+    if (sc.syncShadows) sc.syncShadows();
+  },
+
+  // ---- moving and standing
+  walk(sc, speed = 1) {
+    if (!PS.ok(sc)) return; const pl = sc.player, s = PS.st(sc), d = sc.p.dir, k = (sc.rideKey || 'walk_') + d;
+    if (pl.anims.currentAnim?.key !== k || !pl.anims.isPlaying) pl.play(k);
+    pl.anims.timeScale = Math.min(2.6, speed);   // legs keep pace with the ground (boots, mounts)
+    s.state = 'walk'; s.dir = d; s.idleT = 0;
+  },
+  stand(sc, dir) {
+    if (!PS.ok(sc)) return; const pl = sc.player, s = PS.st(sc); dir = dir || sc.p.dir; sc.p.dir = dir;
+    const cur = pl.anims.isPlaying && pl.anims.currentAnim ? pl.anims.currentAnim.key : '';
+    if (s.state === 'idle' && s.dir === dir && (!cur || cur.startsWith('idle_'))) return;   // already standing (or idling) this way
+    if (cur) pl.stop();
+    pl.setFrame(sc.standF(dir)); s.state = 'idle'; s.dir = dir; s.idleT = 0;
+  },
+  // called every frame the farmer isn't moving: a walk ends in a stand, a held pose ends once the hop or task is over
+  settle(sc) {
+    if (!PS.ok(sc)) return; const s = PS.st(sc);
+    if (s.state === 'walk' || (s.state === 'pose' && !sc.hopping && !(sc.p.busy > 0)) || (s.state === 'idle' && s.dir !== sc.p.dir)) PS.stand(sc);
+  },
+  pose(sc, frame) { if (!PS.ok(sc)) return; const s = PS.st(sc); sc.player.stop(); sc.player.setFrame(frame); s.state = 'pose'; s.dir = null; },
+  // called every frame by the world: standing still for a while plays the idle animation when the art has one
+  tick(sc, dt) {
+    if (!PS.ok(sc)) return; const s = PS.st(sc), pl = sc.player;
+    if (s.state !== 'idle' || sc.rideKey) return;
+    s.idleT += dt; const k = 'idle_' + s.dir;
+    if (s.idleT > 2.5 && sc.anims.exists(k) && pl.anims.currentAnim?.key !== k) pl.play(k);
+  },
+
+  // ---- doing things
+  tool(sc, on) { const s = PS.st(sc); if (on) { PS.hide(sc, 'tool'); s.state = 'tool'; } else { PS.show(sc, 'tool'); s.state = 'pose'; PS.stand(sc); } },
+  battle(sc, on, at) {
+    if (!PS.ok(sc)) return; const pl = sc.player, s = PS.st(sc);
+    if (on) {
+      const ax = at.x - pl.x, ay = at.y - pl.y, fd = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : (ay > 0 ? 'down' : 'up');
+      s.state = 'pose'; PS.stand(sc, fd); s.state = 'battle';
+      if (sc.toolSpr) sc.toolSpr.setVisible(false);
+      PS.hide(sc, 'battle');
+    } else { PS.show(sc, 'battle'); s.state = 'pose'; PS.stand(sc); }
+  },
+  ride(sc, key) {
+    if (!PS.ok(sc)) return; const pl = sc.player, sh = (sc.shadows || []).find(x => x.spr === pl);
+    pl.stop();
+    if (key) { pl.setTexture(key, DIRS.indexOf(sc.p.dir) * 4).setScale(1 / MT_R); if (sh) sh.e.setDisplaySize(30, 9); }
+    else { pl.setTexture('walk', sc.standF(sc.p.dir)).setScale(1); if (sh) sh.e.setDisplaySize(14, 6); }
+    const s = PS.st(sc); s.state = 'pose'; s.dir = null;
+  },
+};
 
 </script>
 </body>

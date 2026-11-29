@@ -603,11 +603,8 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
     if (st.B.y1 - st.B.y0 < 100) st.B.y1 = st.B.y0 + 100;
     st.W = st.B.x1 + st.B.x0; st.H = st.B.y1 + st.B.y0;   // (the middle, for the shy ones' escape)
     clearStage(sc, true); if (pl) { st.plWas = { x: pl.x, y: pl.y, d: pl.depth }; pl.setDepth(pl.y + 1);
-      // 29 Nov (playtest feedback): you stop walking and stand facing the fight (a fight that began mid-step left your legs
-      // walking on the spot for the whole battle, as the world's update is paused while it runs)
-      try { const ax = at.x - pl.x, ay = at.y - pl.y, fd = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : (ay > 0 ? 'down' : 'up'); pl.anims && pl.anims.stop(); if (sc.standF) pl.setFrame(sc.standF(fd)); } catch (e) {}
-      // 29 Nov (the user's call): your farmer steps out of sight for the fight, wild or trainer, and is back when it ends
-      st.plHid = pl.visible; pl.setVisible(false); if (sc.toolSpr) sc.toolSpr.setVisible(false); if (sc.mtSprs) for (const o of sc.mtSprs) if (o && o.setVisible) { o._rtbVis = o.visible; o.setVisible(false); } const tr = st.keep || at, u = dxy(pl, tr);   // trainers: you step back a few paces so there's room; wild ones: just a step
+      PS.battle(sc, true, at);   // the farmer's state system: stop, face the fight, step out of sight (pstate.js)
+      const tr = st.keep || at, u = dxy(pl, tr);   // trainers: you step back a few paces so there's room; wild ones: just a step
       let bx = pl.x - dxy(at, pl)[0] * 12, by = pl.y - dxy(at, pl)[1] * 12;
       if (st.T) for (const dd of [92, 76, 60, 44, 28, 12]) { const tx = pl.x + u[0] * dd, ty = pl.y + u[1] * dd; if (!solid(tx, ty) && tx > st.B.x0 && tx < st.B.x1 && ty > st.B.y0 && ty < st.B.y1) { bx = tx; by = ty; break; } }
       if (!solid(bx, by)) { sc.tweens.add({ targets: pl, x: bx, y: by, duration: st.T ? 320 : 200 }); if (st.T) { px = bx; py = by; } }
@@ -664,7 +661,7 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
     for (const f of [done.me, done.foe, done.ally]) if (f) { if (f.ring) f.ring.destroy(); if (f.aura) f.aura.destroy(); f.sh.destroy(); f.spr.destroy(); }
     const was = st; st = done; clearStage(sc, false); st = was;
     if (done.plWas && sc.player && sc.player.active) sc.player.setPosition(done.plWas.x, done.plWas.y).setDepth(done.plWas.d);
-    if (sc.player && sc.player.active && done.plHid !== undefined) { sc.player.setVisible(done.plHid !== false); if (sc.mtSprs) for (const o of sc.mtSprs) if (o && o.active && o._rtbVis !== undefined) { o.setVisible(o._rtbVis); delete o._rtbVis; } if (sc.syncShadows) sc.syncShadows(); }
+    PS.battle(sc, false);   // back in sight, standing
     const cam = sc.cameras.main, fol = done.camWas && done.camWas.follow;
     if (fol && fol.active) { cam.startFollow(fol, true, .12, .12); later(sc, 700, () => { if (cam._follow === fol) cam.setLerp(done.camWas.lx, done.camWas.ly); }); }
   }

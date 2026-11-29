@@ -309,12 +309,10 @@ function mtApply(sc, on) {
     if (!monReady(sc, D.sp, () => { if (sc.sys && sc.sys.isActive()) sc.rideWant = null; })) return;   // its sheet is on the way
     const key = mtRideTex(sc, m.id);
     sc.rideKey = key + '_'; sc.rideId = m.id;
-    sc.player.stop(); sc.player.setTexture(key, DIRS.indexOf(sc.p.dir) * 4).setScale(1 / MT_R);
-    if (sh) { sh.e.width = 30; sh.e.height = 9; sh.e.setSize && sh.e.setSize(30, 9); }
+    PS.ride(sc, key);
   } else {
     sc.rideKey = null; sc.rideId = null;
-    sc.player.stop(); sc.player.setTexture('walk', sc.standF(sc.p.dir)).setScale(1);
-    if (sh) { sh.e.setSize && sh.e.setSize(14, 6); }
+    PS.ride(sc, null);
   }
   sc.placePlayer(); mtPost(sc);
 }
@@ -367,7 +365,7 @@ function mtLeap(sc, m, cost) {
   const x0 = p.px ?? p.x * T + 8, y0 = p.py ?? p.y * T + 8, x1 = land.x * T + 8, y1 = land.y * T + 8, H = 12 + 4 * Math.hypot(land.x - p.x, land.y - p.y);
   const sh = (sc.shadows || []).find(s => s.spr === sc.player), ghost = { x: sc.player.x, y: sc.player.y, active: true, visible: true };
   if (sh) sh.spr = ghost;
-  sc.hopping = true; p.path = []; p.pending = null; p.busy = 9; sc.player.stop(); sc.player.setFrame(DIRS.indexOf(p.dir) * 4 + 1);
+  sc.hopping = true; p.path = []; p.pending = null; p.busy = 9; PS.pose(sc, DIRS.indexOf(p.dir) * 4 + 1);
   Sound.play('pop', 0);
   const o = { t: 0 };
   sc.tweens.add({ targets: o, t: 1, duration: 300 + 50 * Math.hypot(land.x - p.x, land.y - p.y), ease: 'Sine.inOut',
@@ -377,7 +375,7 @@ function mtLeap(sc, m, cost) {
     },
     onComplete: () => {
       if (sh) sh.spr = sc.player;
-      p.x = land.x; p.y = land.y; p.px = x1; p.py = y1; sc.placePlayer(); sc.player.setFrame(DIRS.indexOf(p.dir) * 4);
+      p.x = land.x; p.y = land.y; p.px = x1; p.py = y1; sc.placePlayer(); PS.pose(sc, DIRS.indexOf(p.dir) * 4);
       sc.hopping = false; p.busy = 0; Sound.play('step', 1); sc.cameras.main.shake(70, .003);
       // your Fablemon catches up
       const f = sc.fol; if (f) { const bx = land.x - dx, by = land.y - dy, ok = sc.passable(bx, by); f.x = ok ? bx : land.x; f.y = ok ? by : land.y; f.px = f.x * T + 8; f.py = f.y * T + 8; f.trail = []; f.moving = false; sc.drawFollower(); }
@@ -397,7 +395,7 @@ function mtGlide(sc, m, cost) {
   let dir = p.dir; { const [dx, dy] = DV[dir], nx = p.x + dx, ny = p.y + dy; if (nx < 0 || ny < 0 || nx >= sc.mw || ny >= sc.mh) { toast('No room to glide there.', 1300); return; } }
   MT.st -= cost; if (++m.uses % 3 === 0) mtRaise(m, 'sta');
   const sh = (sc.shadows || []).find(s => s.spr === sc.player), ghost = { x: sc.player.x, y: sc.player.y, active: true, visible: true }; if (sh) sh.spr = ghost;
-  sc.hopping = true; p.path = []; p.pending = null; p.busy = 99; sc.player.stop();
+  sc.hopping = true; p.path = []; p.pending = null; p.busy = 99; PS.pose(sc, sc.player.frame.name);
   const trail = [{ x: p.x, y: p.y }]; let steps = 0, lift = 0, cur = { x: p.x, y: p.y };
   Sound.play('pop', 1); mtPuff(sc, 0xe8e0ff);
   const draw = () => { sc.placePlayer(); ghost.x = sc.player.x; ghost.y = sc.player.y; sc.player.y -= lift + Math.sin(sc.time.now / 120) * 1.2; sc.player.setDepth(ghost.y + 20); };
@@ -405,7 +403,7 @@ function mtGlide(sc, m, cost) {
     sc.tweens.add({ targets: o, t: 1, duration: ms, onUpdate: () => { p.px = x0 + (x1 - x0) * o.t; p.py = y0 + (y1 - y0) * o.t; draw(); }, onComplete: then }); };
   const finish = at => {
     const up = { v: lift }; sc.tweens.add({ targets: up, v: 0, duration: 140, onUpdate: () => { lift = up.v; draw(); }, onComplete: () => {
-      if (sh) sh.spr = sc.player; p.x = at.x; p.y = at.y; p.px = at.x * T + 8; p.py = at.y * T + 8; sc.placePlayer(); sc.player.setFrame(DIRS.indexOf(p.dir) * 4);
+      if (sh) sh.spr = sc.player; p.x = at.x; p.y = at.y; p.px = at.x * T + 8; p.py = at.y * T + 8; sc.placePlayer(); PS.pose(sc, DIRS.indexOf(p.dir) * 4);
       sc.hopping = false; p.busy = 0; Sound.play('step', 1);
       const f = sc.fol; if (f) { const [dx, dy] = DV[p.dir], bx = at.x - dx, by = at.y - dy, ok = sc.passable(bx, by); f.x = ok ? bx : at.x; f.y = ok ? by : at.y; f.px = f.x * T + 8; f.py = f.y * T + 8; f.trail = []; f.moving = false; sc.drawFollower(); }
       if (at.x !== start.x || at.y !== start.y) sc.arriveHook && sc.arriveHook(p.x, p.y);
@@ -422,7 +420,7 @@ function mtGlide(sc, m, cost) {
     const want = mtInputDir(sc), back = want && DV[want][0] === -DV[dir][0] && DV[want][1] === -DV[dir][1]; if (want && !back) dir = want;   // steer, but no doubling back
     const [dx, dy] = DV[dir], nx = cur.x + dx, ny = cur.y + dy;
     if (steps >= max || nx < 0 || ny < 0 || nx >= sc.mw || ny >= sc.mh) return land();
-    steps++; p.dir = dir; sc.player.setFrame(DIRS.indexOf(dir) * 4 + 1);
+    steps++; p.dir = dir; PS.pose(sc, DIRS.indexOf(dir) * 4 + 1);
     fly({ x: nx, y: ny }, 190, () => { cur = { x: nx, y: ny }; trail.push(cur); step(); });
   };
   const up = { v: 0 }; sc.tweens.add({ targets: up, v: 9, duration: 140, onUpdate: () => { lift = up.v; draw(); }, onComplete: step });

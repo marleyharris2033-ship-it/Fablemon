@@ -1409,7 +1409,7 @@ class World extends Phaser.Scene {
     this.p = { x: sp.x, y: sp.y, dir: sp.dir || 'down', moving: false, path: [], pending: null, busy: 0, steps: 0 };
     // a save made where a map has since changed (Sluice Fen's channels moved, 28 Nov) could start in water: step to the nearest open tile
     try { if (this.R && this.R.blocked && !this.passable(this.p.x, this.p.y)) for (let r = 1, done = 0; r < 12 && !done; r++) for (let dy = -r; dy <= r && !done; dy++) for (let dx = -r; dx <= r && !done; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && this.passable(this.p.x + dx, this.p.y + dy)) { this.p.x += dx; this.p.y += dy; done = 1; } } catch (e) {}
-    this.placePlayer(); this.player.setFrame(this.standF(this.p.dir));
+    this.placePlayer(); this.pst = null; PS.stand(this, this.p.dir);
     this.shadow(this.player, 14, 6);
     this.makeFollower();
     this.dressTall();
@@ -1452,7 +1452,7 @@ class World extends Phaser.Scene {
   face(x, y) {
     const p = this.p, dx = x - p.x, dy = y - p.y;
     if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? 'right' : 'left'; else if (dy) p.dir = dy > 0 ? 'down' : 'up';
-    this.player.setFrame(this.standF(p.dir));
+    PS.stand(this, p.dir);
   }
   // wind-up, strike, settle: one pose, three beats
   /* seasonal props: any axe, pickaxe, hoe or scythe clears one away (nothing drops) */
@@ -1473,7 +1473,7 @@ class World extends Phaser.Scene {
     S.energy -= cost; updateHUD();
     p.busy = .36;
     const [fx, fy] = DV[p.dir], bx = this.player.x, by = this.player.y - 1;
-    this.player.setVisible(false);
+    PS.tool(this, true);
     if (HD_FARMER) {   // four-frame swing: ready, raise, strike, follow-through (hd.js)
       const base = (({ hoe: 0, can: 1, axe: 2, scythe: 2, pickaxe: 3 })[tool] * 4 + DIRS.indexOf(p.dir)) * 4;
       this.toolSpr.setFrame(base).setPosition(bx, by + 1).setDepth(this.player.depth).setVisible(true);
@@ -1484,7 +1484,7 @@ class World extends Phaser.Scene {
     this.tweens.add({ targets: this.toolSpr, x: bx, y: by, duration: 90, delay: 230 });
     }
     this.time.delayedCall(170, cb);
-    this.time.delayedCall(345, () => { this.toolSpr.setVisible(false); this.player.setVisible(true); });
+    this.time.delayedCall(345, () => { this.toolSpr.setVisible(false); PS.tool(this, false); });
     return true;
   }
   floatText(txt, x, y) {
@@ -1539,7 +1539,7 @@ class World extends Phaser.Scene {
       // running boots and mounts change the pace (mounts.js)
       const fast = this.fastAt && this.fastAt(p.x, p.y), mm = this.moveMult = (typeof mtSpeed === 'function' ? mtSpeed(this, fast) : 1), sp = 5.2 * T * dt * (fast ? 1.25 : 1) * mm;
       // 29 Nov: the legs keep pace with the ground (they were capped at 1.3x, so boots and mounts slid along)
-      this.pRatio = (fast ? 1.25 : 1) * mm; this.player.anims.timeScale = Math.min(2.6, this.pRatio);
+      this.pRatio = (fast ? 1.25 : 1) * mm; PS.walk(this, this.pRatio);
       const tx = p.x * T + 8, ty = p.y * T + 8, dx = tx - p.px, dy = ty - p.py, d = Math.hypot(dx, dy);
       if (d <= sp) { p.px = tx; p.py = ty; p.moving = false; this.arrived(); }
       else { p.px += dx / d * sp; p.py += dy / d * sp; }
@@ -1562,7 +1562,7 @@ class World extends Phaser.Scene {
         p.pending = null; p.path = []; p.lastTarget = null;
         // a light push or a quick tap only turns you; keep pushing to walk
         const light = !dir && joy.active && Math.hypot(joy.dx, joy.dy) < .65;
-        if (jd[0] !== p.dir && (p.idleT || 0) > .12) { p.dir = jd[0]; this.player.setFrame(this.standF(p.dir)); p.turnT = .18; }
+        if (jd[0] !== p.dir && (p.idleT || 0) > .12) { PS.stand(this, jd[0]); p.turnT = .18; }
         else if (p.turnT > 0) p.turnT -= dt;
         else if (!light) {
           const cands = [];
@@ -1583,9 +1583,9 @@ class World extends Phaser.Scene {
       this.followStep(p.x, p.y, next.x, next.y);
       p.x = next.x; p.y = next.y; p.moving = true; p.idleT = 0;
       Sound.play('step', p.steps++); if (typeof mtStep === 'function') mtStep(this, next.x, next.y);
-      const wk = (this.rideKey || 'walk_') + p.dir; if (this.player.anims.currentAnim?.key !== wk || !this.player.anims.isPlaying) this.player.play(wk);
+      PS.walk(this, this.pRatio || 1);
     } else if (!p.moving) {
-      if (this.player.anims.isPlaying) { this.player.stop(); this.player.setFrame(this.standF(p.dir)); }
+      PS.settle(this); PS.tick(this, dt);
       if ((this.keys.SPACE.isDown || this.keys.E.isDown || actHeld) && !(p.busy > 0)) this.actFacing();
       if (this.holding && this.holding.isDown && p.lastTarget && !(p.busy > 0) && p.lastTarget.d && !p.lastTarget.d.gone && !p.path.length) this.tapGoal(p.lastTarget);
     }
@@ -4890,7 +4890,7 @@ class Route extends World {
   }
   async challenge(t, steps) {
     const p = this.p; this.paused = true; p.path = []; p.pending = null;
-    if (this.player.anims.isPlaying) { this.player.stop(); this.player.setFrame(this.standF(p.dir)); }
+    PS.stand(this);
     const mark = this.add.text(t.px, t.py - 20, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     Sound.play('encounter');
     await new Promise(r => this.time.delayedCall(650, r)); mark.destroy();

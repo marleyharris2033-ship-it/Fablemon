@@ -366,11 +366,11 @@ class Crag extends Route {
     const cart = this.add.image(c.x * T + 8, c.y * T + 15, this.cartTex(path[0].d)).setOrigin(.5, 1);
     let i = 0, px = c.x * T + 8, py = c.y * T + 8;
     const setPos = () => { cart.setPosition(Math.round(px), Math.round(py) + 7).setDepth(py + 9); this.player.setPosition(Math.round(px), Math.round(py) + 2).setDepth(py + 8); };
-    this.player.setFrame(this.standF(p.dir));
+    PS.stand(this, p.dir);
     const step = () => {
       if (++i >= path.length) return arrive();
       const q = path[i], prev = path[i - 1]; cart.setTexture(this.cartTex(prev.d));
-      p.dir = { N: 'up', S: 'down', E: 'right', W: 'left' }[prev.d]; this.player.setFrame(this.standF(p.dir));
+      PS.stand(this, { N: 'up', S: 'down', E: 'right', W: 'left' }[prev.d]);
       if (i % 2) Sound.play('step', i);
       this.tweens.add({ targets: { v: 0 }, v: 1, duration: 95, onUpdate: tw => { const v = tw.getValue(); px = (prev.x + (q.x - prev.x) * v) * T + 8; py = (prev.y + (q.y - prev.y) * v) * T + 8; setPos(); }, onComplete: step });
     };
@@ -380,7 +380,7 @@ class Crag extends Route {
       // step off onto the platform beside the stop
       const off = Object.values(CDV).map(([dx, dy]) => ({ x: end.x + dx, y: end.y + dy })).find(q => this.passable(q.x, q.y) && !RAILS.includes(this.R.kind[q.y * RW + q.x])) || { x: c.x, y: c.y + 1 };
       p.x = off.x; p.y = off.y; p.px = off.x * T + 8; p.py = off.y * T + 8; p.dir = off.x > end.x ? 'right' : off.x < end.x ? 'left' : off.y > end.y ? 'down' : 'up';
-      this.placePlayer(); this.player.setFrame(this.standF(p.dir));
+      this.placePlayer(); PS.stand(this, p.dir);
       if (this.refreshFollower) this.refreshFollower();
       this.paused = false; p.busy = .3; this.arriveHook(p.x, p.y);
     };
