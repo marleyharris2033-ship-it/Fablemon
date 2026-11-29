@@ -41,8 +41,8 @@ openQuests = function () {
 renderQuest = function () {
   const q = activeQuest(), el = $('quest'); if (!el) return;
   el.style.top = ($('clock').getBoundingClientRect().bottom + 6) + 'px';
-  const n = sideOpen().length, key = (q ? q.id : 'none') + ':' + n + ':' + (q ? q.name : ''); if (key === questKey) return; questKey = key;
-  el.innerHTML = (q ? `<b>📜 ${q.name}</b>` : '<b>📜 The story is done, for now.</b>') + (n ? `<br><small style="opacity:.75">🧭 ${n} side quest${n > 1 ? 's' : ''}</small>` : '');
+  const n = sideOpen().length, how = questHow(q), key = (q ? q.id : 'none') + ':' + n + ':' + (q ? q.name : '') + how; if (key === questKey) return; questKey = key;
+  el.innerHTML = (q ? `<b>📜 ${q.name}</b>${how}` : '<b>📜 The story is done, for now.</b>') + (n ? `<${how ? 'div' : 'br'}><small style="opacity:.75">🧭 ${n} side quest${n > 1 ? 's' : ''}</small>${how ? '</div>' : ''}` : '');
 };
 
 /* ---------- the post */

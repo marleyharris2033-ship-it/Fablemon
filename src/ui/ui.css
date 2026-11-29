@@ -90,6 +90,7 @@ input[type=checkbox]:checked{background-image:url(__UI_chk_on__)}
 #bmsg{flex:1 1 auto;min-height:0 !important;overflow:auto;overscroll-behavior:contain}
 #bmenu{flex:0 0 auto}
 /* while a window is open, notes drop to the bottom so they never sit on its title */
+#toast{top:24vh !important}   /* 29 Nov: notes sit below the HUD instead of covering the clock and task card */
 body:has(.modal.show) #toast,body:has(#battle.show) #toast{top:auto !important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 4px)}
 @media (orientation:landscape) and (max-height:560px){
   .modal .panel{max-height:calc(100vh - 16px) !important;width:min(88vw,720px) !important;max-width:min(88vw,720px) !important;border-width:18px !important}

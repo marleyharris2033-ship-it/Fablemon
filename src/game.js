@@ -2073,11 +2073,17 @@ function checkQuests() {
   renderQuest();
 }
 let questKey = '';
+// 29 Nov (playtest feedback): the first farming tasks show the controls right on the card, so you don't have to go back to the letter
+function questHow(q) {
+  if (!q || (q.id !== 'plant' && q.id !== 'ship')) return '';
+  const touch = document.body.classList.contains('touch');
+  return `<div style="font-size:11px;opacity:.8;margin-top:2px;font-family:var(--ui);line-height:1.3">${touch ? 'Tap a hotbar slot to pick a tool, then tap the green button (or the tile)' : '<b>1–9</b> pick a tool · <b>Space</b> or <b>E</b> use it · <b>WASD</b> move'}</div>`;
+}
 function renderQuest() {
   const q = activeQuest(), el = $('quest'); if (!el) return;
   el.style.top = ($('clock').getBoundingClientRect().bottom + 6) + 'px';
-  const key = q ? q.id : 'none'; if (key === questKey) return; questKey = key;
-  el.innerHTML = q ? `<b>📜 ${q.name}</b>` : '<b>📜 All tasks done! More to come.</b>';
+  const key = (q ? q.id : 'none') + questHow(q); if (key === questKey) return; questKey = key;
+  el.innerHTML = q ? `<b>📜 ${q.name}</b>${questHow(q)}` : '<b>📜 All tasks done! More to come.</b>';
 }
 function openQuests() {
   const rows = QUESTS.map(q => {
