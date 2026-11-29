@@ -9,9 +9,10 @@
      PS.battle(sc, on, at) a live battle: they stop, face the fight, and step out of sight until it ends
      PS.hide/PS.show(sc, why)  anything else that hides them (the boat); they're seen only when nothing is hiding them
      PS.ride(sc, key)     getting on (texture key) or off (null) a mount
+     PS.act(sc, name)     a short extra action (plant, pick, eat, pet, cheer...) from the HD farmer's sheet
    State lives on the scene (sc.pst), so it starts fresh with every area. */
 const PS = {
-  HIDE: { tool: {}, battle: { mount: 1 }, boat: { mount: 1 }, cutscene: { mount: 1 } },
+  HIDE: { tool: {}, act: {}, battle: { mount: 1 }, boat: { mount: 1 }, cutscene: { mount: 1 } },
   st(sc) { return sc.pst || (sc.pst = { state: 'idle', dir: null, hide: new Set(), idleT: 0 }); },
   get(sc) { return PS.st(sc).state; },
   ok(sc) { return sc && sc.player && sc.player.active; },
@@ -43,6 +44,7 @@ const PS = {
     const cur = pl.anims.isPlaying && pl.anims.currentAnim ? pl.anims.currentAnim.key : '';
     if (s.state === 'idle' && s.dir === dir && (!cur || cur.startsWith('idle_'))) return;   // already standing (or idling) this way
     if (cur) pl.stop();
+    if (pl.texture.key === 'fidle') pl.setTexture('walk');   // back from the idle sheet
     pl.setFrame(sc.standF(dir)); s.state = 'idle'; s.dir = dir; s.idleT = 0;
   },
   // called every frame the farmer isn't moving: a walk ends in a stand, a held pose ends once the hop or task is over
@@ -50,7 +52,7 @@ const PS = {
     if (!PS.ok(sc)) return; const s = PS.st(sc);
     if (s.state === 'walk' || (s.state === 'pose' && !sc.hopping && !(sc.p.busy > 0)) || (s.state === 'idle' && s.dir !== sc.p.dir)) PS.stand(sc);
   },
-  pose(sc, frame) { if (!PS.ok(sc)) return; const s = PS.st(sc); sc.player.stop(); sc.player.setFrame(frame); s.state = 'pose'; s.dir = null; },
+  pose(sc, frame) { if (!PS.ok(sc)) return; const s = PS.st(sc); sc.player.stop(); if (sc.player.texture.key === 'fidle') sc.player.setTexture('walk'); sc.player.setFrame(frame); s.state = 'pose'; s.dir = null; },
   // called every frame by the world: standing still for a while plays the idle animation when the art has one
   tick(sc, dt) {
     if (!PS.ok(sc)) return; const s = PS.st(sc), pl = sc.player;
@@ -60,13 +62,29 @@ const PS = {
   },
 
   // ---- doing things
+  // a short extra action from the HD farmer's sheet (planting, picking, eating, petting, a cheer...): the farmer is swapped
+  // for the action sprite for its 4 frames, then stands again. Farmers without the sheet just carry on as before.
+  FX: ['item', 'eat', 'cast', 'reel', 'cheer', 'plant_d', 'plant_s', 'plant_u', 'pick_d', 'pick_s', 'pick_u', 'pet', 'wave'],
+  act(sc, name, ms = 520) {
+    if (!PS.ok(sc) || !sc.fxSpr || sc.rideKey || PS.hidden(sc)) return false;
+    const d = sc.p.dir, side = d === 'left' || d === 'right';
+    const n = PS.FX.includes(name) ? name : PS.FX.includes(name + '_' + (side ? 's' : d === 'up' ? 'u' : 'd')) ? name + '_' + (side ? 's' : d === 'up' ? 'u' : 'd') : null;
+    if (!n) return false;
+    const base = PS.FX.indexOf(n) * 4, f = sc.fxSpr, pl = sc.player, s = PS.st(sc);
+    f.setFlipX(d === 'left' && (side || ['cast', 'reel', 'pet'].includes(n))).setFrame(base).setPosition(pl.x, pl.y).setDepth(pl.depth).setVisible(true);
+    sc.p.busy = Math.max(sc.p.busy || 0, ms / 1000);
+    PS.hide(sc, 'act'); s.state = 'act';
+    for (let i = 1; i < 4; i++) sc.time.delayedCall(ms * i / 4, () => { if (f.active) f.setFrame(base + i); });
+    sc.time.delayedCall(ms, () => { if (!f.active) return; f.setVisible(false); PS.show(sc, 'act'); if (PS.st(sc).state === 'act') { s.state = 'pose'; PS.stand(sc); } });
+    return true;
+  },
   tool(sc, on) { const s = PS.st(sc); if (on) { PS.hide(sc, 'tool'); s.state = 'tool'; } else { PS.show(sc, 'tool'); s.state = 'pose'; PS.stand(sc); } },
   battle(sc, on, at) {
     if (!PS.ok(sc)) return; const pl = sc.player, s = PS.st(sc);
     if (on) {
       const ax = at.x - pl.x, ay = at.y - pl.y, fd = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : (ay > 0 ? 'down' : 'up');
       s.state = 'pose'; PS.stand(sc, fd); s.state = 'battle';
-      if (sc.toolSpr) sc.toolSpr.setVisible(false);
+      if (sc.toolSpr) sc.toolSpr.setVisible(false); if (sc.fxSpr) sc.fxSpr.setVisible(false); PS.show(sc, 'act');
       PS.hide(sc, 'battle');
     } else { PS.show(sc, 'battle'); s.state = 'pose'; PS.stand(sc); }
   },

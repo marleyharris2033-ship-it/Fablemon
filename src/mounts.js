@@ -395,7 +395,7 @@ function mtGlide(sc, m, cost) {
   let dir = p.dir; { const [dx, dy] = DV[dir], nx = p.x + dx, ny = p.y + dy; if (nx < 0 || ny < 0 || nx >= sc.mw || ny >= sc.mh) { toast('No room to glide there.', 1300); return; } }
   MT.st -= cost; if (++m.uses % 3 === 0) mtRaise(m, 'sta');
   const sh = (sc.shadows || []).find(s => s.spr === sc.player), ghost = { x: sc.player.x, y: sc.player.y, active: true, visible: true }; if (sh) sh.spr = ghost;
-  sc.hopping = true; p.path = []; p.pending = null; p.busy = 99; PS.pose(sc, sc.player.frame.name);
+  sc.hopping = true; p.path = []; p.pending = null; p.busy = 99; PS.pose(sc, sc.standF(p.dir));
   const trail = [{ x: p.x, y: p.y }]; let steps = 0, lift = 0, cur = { x: p.x, y: p.y };
   Sound.play('pop', 1); mtPuff(sc, 0xe8e0ff);
   const draw = () => { sc.placePlayer(); ghost.x = sc.player.x; ghost.y = sc.player.y; sc.player.y -= lift + Math.sin(sc.time.now / 120) * 1.2; sc.player.setDepth(ghost.y + 20); };

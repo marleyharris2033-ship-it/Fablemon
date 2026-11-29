@@ -152,7 +152,7 @@ function useAnimal(sc, a, spr) {
     a.brushed = S.day; lvLove(a, 10); lvHeartsFx(sc, spr, 2); Sound.play('pop'); return toast(`You brush ${a.name}. ${lvHeartRow(a)}`, 1800);
   }
   if (a.petted !== S.day) {
-    a.petted = S.day; lvLove(a, 15); lvHeartsFx(sc, spr, 3); Sound.play('pop');
+    a.petted = S.day; lvLove(a, 15); lvHeartsFx(sc, spr, 3); Sound.play('pop'); PS.act(sc, 'pet');
     return toast(`${a.name} ${pick(LV_MOOD[a.kind])}. ${lvHeartRow(a)}`, 2000);
   }
   openAnimalCard(a);

@@ -109,10 +109,19 @@ const HD_FARMER = !!(HDW.farmer_walk && HDW.farmer_tools);
 function hdFarmerLoad(loader) {
   if (!HD_FARMER) return false;
   const src = typeof LOOK_SRC !== 'undefined' && LOOK_SRC ? LOOK_SRC : { walk: HDW.farmer_walk.img, tools: HDW.farmer_tools.img };   // the chosen farmer (look.js)
+  const tk = src.tk || 6; HD_TK = tk;
   loader.spritesheet('walk', src.walk, { frameWidth: 24 * 6, frameHeight: 32 * 6 });
-  loader.spritesheet('tools', src.tools, { frameWidth: 40 * 6, frameHeight: 48 * 6 });
+  loader.spritesheet('tools', src.tools, { frameWidth: 40 * tk, frameHeight: 48 * tk });
+  // the full HD farmer's extra sheets (29 Nov): idle, extra actions, riding poses
+  if (src.idle) loader.spritesheet('fidle', src.idle, { frameWidth: 24 * 6, frameHeight: 32 * 6 });
+  if (src.fx) loader.spritesheet('fx', src.fx, { frameWidth: 40 * 5, frameHeight: 48 * 5 });
+  if (src.ride) loader.spritesheet('fride', src.ride, { frameWidth: 24 * 6, frameHeight: 32 * 6 });
   return true;
 }
-function hdFarmerSwap(sc) { if (HD_FARMER) for (const k of ['walk', 'tools']) hdShrinkTexture(sc.textures.get(k), 6); }
+let HD_TK = 6;
+function hdFarmerSwap(sc) {
+  if (!HD_FARMER) return;
+  for (const [k, f] of [['walk', 6], ['tools', HD_TK], ['fidle', 6], ['fx', 5], ['fride', 6]]) if (sc.textures.exists(k)) hdShrinkTexture(sc.textures.get(k), f);
+}
 // player portrait (not used in dialogue yet)
 let PLAYER_PIC = HD.port_player ? [HD.port_player[0], HD.port_player[1]] : null;   // the chosen farmer's (look.js)

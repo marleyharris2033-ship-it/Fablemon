@@ -7,7 +7,8 @@
 // band: the garment the outfit colour changes, as [hue from, hue to, min saturation, min value, max value, max saturation?, not on the boots?] ranges
 // (hues wrap past 1); head: how far down each frame the head reaches (6x pixels), so faces and hair are never touched
 const LOOKS = {
-  straw: { name: 'Straw Hat', walk: 'farmer_walk', tools: 'farmer_tools', port: 'player', band: [[.58, .86, .18, 0, 1]], head: 74 },
+  // the straw hat farmer is the full HD character (29 Nov, tools/art/cut_farmer2.py): idle, 5 tools, extra actions and riding poses
+  straw: { name: 'Straw Hat', walk: 'farmer2_walk', tools: 'farmer2_tools', idle: 'farmer2_idle', fx: 'farmer2_fx', tk: 5, port: 'player', band: [[.58, .86, .18, 0, 1]], head: 70 },
   olive: { name: 'Olive Vest', walk: 'farmer_olive_walk', tools: 'farmer_olive_tools', port: 'olive', band: [[.53, .72, .12, 0, 1]], head: 50 },
   teal: { name: 'Teal', walk: 'farmer_teal_walk', tools: 'farmer_teal_tools', port: 'teal', band: [[.38, .62, .07, 0, 1]], head: 74 },
   rust: { name: 'Rust', walk: 'farmer_rust_walk', tools: 'farmer_rust_tools', port: 'rust', band: [[.96, 1.045, .55, 0, .85]], head: 74 },
@@ -53,9 +54,15 @@ async function lookRecolour(url, L, col, cw, ch) {
 }
 async function lookSheets(lk) {
   const L = LOOKS[lk.p], col = LOOK_COLOURS[lk.c || 0] || LOOK_COLOURS[0];
+  const tk = L.tk || 6, L5 = { ...L, head: Math.round(L.head * tk / 6) }, extra = {};
+  for (const k of ['idle', 'fx', 'ride']) if (L[k] && HDW[L[k]]) extra[k] = HDW[L[k]].img;
   const walk = HDW[L.walk].img, tools = HDW[L.tools].img;
-  if (!col.sw) return { walk, tools };
-  return { walk: await lookRecolour(walk, L, col, 24 * 6, 32 * 6), tools: await lookRecolour(tools, L, col, 40 * 6, 48 * 6) };
+  if (!col.sw) return { walk, tools, tk, ...extra };
+  const out = { walk: await lookRecolour(walk, L, col, 24 * 6, 32 * 6), tools: await lookRecolour(tools, L5, col, 40 * tk, 48 * tk), tk };
+  if (extra.idle) out.idle = await lookRecolour(extra.idle, L, col, 24 * 6, 32 * 6);
+  if (extra.ride) out.ride = await lookRecolour(extra.ride, L, col, 24 * 6, 32 * 6);
+  if (extra.fx) out.fx = await lookRecolour(extra.fx, L5, col, 40 * 5, 48 * 5);
+  return out;
 }
 async function lookPrepare() {
   if (!S || !HD_FARMER) return;

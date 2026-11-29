@@ -929,6 +929,7 @@ function eatHeld(slotIdx = S.sel) {
   const gain = Math.min(it.eat, S.maxEnergy - S.energy); S.energy += gain; inv.removeAt(slotIdx, 1);
   if (it.xpBoost) S.xpDay = S.day;
   if (it.buff) S.buff = { k: it.buff, day: S.day };
+  try { const sc = game.scene.getScenes(true).find(x => x.p && x.player); if (sc) PS.act(sc, 'eat'); } catch (e) {}
   Sound.play('plant'); setTimeout(() => Sound.play('pop'), 150); updateHUD(); renderHotbar(); toast(`Ate ${it.name}. +${gain} energy${it.xpBoost ? '. Battle XP +50% today!' : ''}${it.buff ? `. Your Fablemon feel ${BUFF_TEXT[it.buff]} today!` : ''}`, 2400);
   return true;
 }
@@ -1403,9 +1404,14 @@ class World extends Phaser.Scene {
   makePlayer(sp) {
     // walk sheets: 4 columns (stand, step, stand, step) or a richer 6–8 frame cycle (column 0 is the standing pose)
     const cols = (this.textures.get('walk').frameTotal - 1) / 4; this.walkCols = cols;   // frames per direction (the sheet may be high-detail)
-    for (let r = 0; r < 4; r++) { const k = 'walk_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('walk', { frames: cols >= 6 ? Array.from({ length: cols }, (_, i) => r * cols + i) : [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: cols >= 6 ? 18 : 9, repeat: -1 }); }
+    // the full HD farmer (29 Nov): 17 a row, column 0 standing, then the walk cycle (16 frames front and back, 14 side),
+    // played at 2.5 cycles a second at walking pace (two steps a cycle), with idle breathing when standing
+    const N = cols === 17 ? { down: 16, left: 14, right: 14, up: 16 } : null;
+    for (let r = 0; r < 4; r++) { const k = 'walk_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('walk', { frames: N ? Array.from({ length: N[DIRS[r]] }, (_, i) => r * cols + 1 + i) : cols >= 6 ? Array.from({ length: cols }, (_, i) => r * cols + i) : [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: N ? N[DIRS[r]] * 2.5 : cols >= 6 ? 18 : 9, repeat: -1 }); }
+    if (this.textures.exists('fidle')) for (let r = 0; r < 4; r++) { const k = 'idle_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('fidle', { frames: [0, 1, 2, 3, 4, 5, 6, 7].map(i => r * 8 + i) }), frameRate: 5, repeat: -1 }); }
     this.player = this.add.sprite(0, 0, 'walk', 0).setOrigin(.5, 1);
     this.toolSpr = this.add.sprite(0, 0, 'tools', 0).setOrigin(.5, 46 / 48).setVisible(false);
+    this.fxSpr = this.textures.exists('fx') ? this.add.sprite(0, 0, 'fx', 0).setOrigin(.5, 46 / 48).setVisible(false) : null;   // extra actions (pstate.js PS.act)
     this.p = { x: sp.x, y: sp.y, dir: sp.dir || 'down', moving: false, path: [], pending: null, busy: 0, steps: 0 };
     // a save made where a map has since changed (Sluice Fen's channels moved, 28 Nov) could start in water: step to the nearest open tile
     try { if (this.R && this.R.blocked && !this.passable(this.p.x, this.p.y)) for (let r = 1, done = 0; r < 12 && !done; r++) for (let dy = -r; dy <= r && !done; dy++) for (let dx = -r; dx <= r && !done; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && this.passable(this.p.x + dx, this.p.y + dy)) { this.p.x += dx; this.p.y += dy; done = 1; } } catch (e) {}
@@ -1475,8 +1481,9 @@ class World extends Phaser.Scene {
     const [fx, fy] = DV[p.dir], bx = this.player.x, by = this.player.y - 1;
     PS.tool(this, true);
     if (HD_FARMER) {   // four-frame swing: ready, raise, strike, follow-through (hd.js)
-      const base = (({ hoe: 0, can: 1, axe: 2, scythe: 2, pickaxe: 3 })[tool] * 4 + DIRS.indexOf(p.dir)) * 4;
-      this.toolSpr.setFrame(base).setPosition(bx, by + 1).setDepth(this.player.depth).setVisible(true);
+      const hd2 = this.textures.exists('fx');   // the full HD farmer: 5 tools x front/side/back; facing left is the side flipped
+      const base = hd2 ? (({ hoe: 0, can: 1, axe: 2, pickaxe: 3, scythe: 4 })[tool] * 3 + ({ down: 0, left: 1, right: 1, up: 2 })[p.dir]) * 4 : (({ hoe: 0, can: 1, axe: 2, scythe: 2, pickaxe: 3 })[tool] * 4 + DIRS.indexOf(p.dir)) * 4;
+      this.toolSpr.setFlipX(hd2 && p.dir === 'left').setFrame(base).setPosition(bx, by + 1).setDepth(this.player.depth).setVisible(true);
       [[60, 1], [140, 2], [250, 3]].forEach(([t, ph]) => this.time.delayedCall(t, () => this.toolSpr.setFrame(base + ph)));
     } else {
     this.toolSpr.setFrame(row * 4 + DIRS.indexOf(p.dir)).setPosition(bx - fx * 2, by - 2 - (fy > 0 ? 1 : 0)).setDepth(this.player.depth).setVisible(true);
@@ -2068,6 +2075,7 @@ function checkQuests() {
     const r = q.reward || {}; if (r.gold) S.gold += r.gold;
     for (const [id, n] of Object.entries(r.items || {})) inv.add(id, n);
     updateHUD(); renderHotbar(); Sound.play('levelup');
+    try { const sc = game.scene.getScenes(true).find(x => x.p && x.player && !x.paused); if (sc && !(sc.p.busy > 0) && !sc.p.moving) PS.act(sc, 'cheer'); } catch (e) {}
     toast(`✔ Task complete: ${q.name}${rewardText(r) ? ' · Reward: ' + rewardText(r) : ''}`, 3200);
   }
   renderQuest();
@@ -2632,7 +2640,7 @@ class Farm extends World {
     if (tl && tl.crop && tl.crop.dead) { delete tl.crop; Sound.play('rustle'); this.drawTilled(x, y); toast('You cleared the withered crop.', 1200); return; }
     if (tl && cropRipe(tl.crop)) {
       const hh = held(), r = hh && hh.id === 'scythe' ? [0, 1, 1, 2][toolTier('scythe')] : 0;
-      if (!r) return this.harvest(x, y);
+      if (!r) { PS.act(this, 'pick'); return this.harvest(x, y); }
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const t2 = S.tilled[(x + dx) + ',' + (y + dy)]; if (t2 && cropRipe(t2.crop)) this.harvest(x + dx, y + dy); }
       return;
     }
@@ -2671,7 +2679,7 @@ class Farm extends World {
       if (tl.bog && !C.bog) { Sound.play('error'); return toast(`This soil is waterlogged with Bog Peat. Only bog crops grow here: wild rice, cranberries and lotus.`, 3200); }
       if (C.edge && !edge) { Sound.play('error'); return toast(`${ITEMS[h.id].name} only grow right next to the pond.`, 2600); }
       if (C.bog && !soggy) { Sound.play('error'); return toast(`${ITEMS[h.id].name} need waterlogged ground. Plant them right next to water, or spread Bog Peat on the soil first.`, 3200); }
-      tl.crop = { type: it.seed, g: 0 }; inv.removeAt(S.sel, 1); this.drawTilled(x, y); renderHotbar();
+      tl.crop = { type: it.seed, g: 0 }; inv.removeAt(S.sel, 1); this.drawTilled(x, y); renderHotbar(); PS.act(this, 'plant');
       Sound.play('plant'); this.chips(x * T + 8, y * T + 12, 0x6bb24a); return;
     }
     if (it.tool === 'hoe') {

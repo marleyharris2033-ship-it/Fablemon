@@ -283,7 +283,7 @@ if (CCX) {
   const _hdLoad = hdFarmerLoad;
   hdFarmerLoad = function (loader) {
     if (!CC_FRAME || !LOOK_SRC) return _hdLoad(loader);
-    loader.spritesheet('walk', LOOK_SRC.walk, { frameWidth: CC_FRAME.fw, frameHeight: CC_FRAME.fh });
+    HD_TK = 6; loader.spritesheet('walk', LOOK_SRC.walk, { frameWidth: CC_FRAME.fw, frameHeight: CC_FRAME.fh });
     loader.spritesheet('tools', LOOK_SRC.tools, { frameWidth: CC_FRAME.tw, frameHeight: CC_FRAME.th });
     return true;
   };
