@@ -133,9 +133,9 @@ House.prototype.petPet = function (pet) {
     const h = this.add.text(pet.spr.x + (i - 1) * 5, pet.spr.y - pet.spr.displayHeight, '♥', { fontFamily: 'system-ui', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
     this.tweens.add({ targets: h, y: h.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => h.destroy() });
   }
-  const moods = { terrier: ['wags his whole body', 'rolls over for a belly rub', 'licks your hand'], 'tabby cat': ['purrs like a little engine', 'headbutts your hand', 'blinks at you slowly'], 'lop rabbit': ['nose-twitches happily', 'flops onto its side', 'nudges your fingers'],
+  const moods = { terrier: ['wags his whole body', 'rolls over for a belly rub', 'licks your hand'], 'tuxedo cat': ['purrs like a little engine', 'headbutts your hand', 'blinks at you slowly'], 'lop rabbit': ['nose-twitches happily', 'flops onto its side', 'nudges your fingers'],
     ferret: ['does a happy little dance', 'chitters at you', 'climbs your sleeve'], hedgehog: ['uncurls and sniffs you', 'snuffles contentedly', "doesn't prickle at all"], duckling: ['peeps and waddles after you', 'nestles into your palm', 'flaps its tiny wings'] }[P.kind];
-  toast(`${P.name} ${pick(moods)}. ${'♥'.repeat(Math.ceil((me.love || 0) / 2)) || '♡'}`, 2000);
+  toast(`${P.name} ${pick(moods || ['looks happy to see you'])}. ${'♥'.repeat(Math.ceil((me.love || 0) / 2)) || '♡'}`, 2000);
 };
 const _petAct = House.prototype.act;
 House.prototype.act = function (t) { if (t.what === 'pet') { if (t.tx !== undefined) this.face(t.tx, t.ty); return this.petPet(t.pet); } return _petAct.call(this, t); };
