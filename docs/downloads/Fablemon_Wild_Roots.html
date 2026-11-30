@@ -12,7 +12,7 @@
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
-    var rep = 'Fablemon build 20261130-0020\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    var rep = 'Fablemon build 20261130-0027\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
     d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
@@ -6664,9 +6664,11 @@ Object.assign(ITEMS, {
   watercress_salad: { name: 'Watercress Salad', stack: 99, eat: 50, sell: 190, desc: 'Crisp and peppery. Restores 50 energy.' },
   wildrice_pilaf: { name: 'Wild Rice Pilaf', stack: 99, eat: 160, sell: 430, buff: 'def', desc: 'Nutty marsh rice with carrots. Restores 160 energy, and your Fablemon get +10% Defence in battle for the rest of the day.' },
   cranberry_tart: { name: 'Cranberry Tart', stack: 99, eat: 140, sell: 560, buff: 'spd', desc: 'Sharp, sweet and sticky. Restores 140 energy, and your Fablemon get +10% Speed in battle for the rest of the day.' },
-  lotus_stirfry: { name: 'Lotus Stir-fry', stack: 99, eat: 180, sell: 640, buff: 'atk', desc: 'Crunchy lotus root and watercress. Restores 180 energy, and your Fablemon get +10% Attack in battle for the rest of the day.' },
-  bog_feast: { name: "Bog-Keeper's Feast", stack: 99, eat: 400, sell: 1600, buff: 'all', desc: 'Every treasure of the wetland on one plate. Restores 400 energy, and your Fablemon get +5% to every stat in battle for the rest of the day.' },
+  lotus_stirfry: { name: 'Lotus Stir-fry', stack: 99, eat: 120, sell: 230, buff: 'atk', desc: 'Crunchy lotus root and watercress. Restores 120 energy, and your Fablemon get +10% Attack in battle for the rest of the day.' },
+  bog_feast: { name: "Bog-Keeper's Feast", stack: 99, eat: 400, sell: 1350, buff: 'all', desc: 'Every treasure of the wetland on one plate. Restores 400 energy, and your Fablemon get +5% to every stat in battle for the rest of the day.' },
 });
+// 30 Nov: with lotus cheap (55g), the stir-fry sells for 230g (was 640g) and restores 120 (was 180), about the same
+// mark-up as the pilaf; the feast sells for 1,350g (was 1,600g), still about 2.5x its ingredients
 COOKING.push({ out: 'watercress_salad', need: { watercress: 2 } }, { out: 'wildrice_pilaf', need: { wild_rice: 1, carrot: 1 } }, { out: 'cranberry_tart', need: { cranberry: 2, honey: 1 } },
   { out: 'lotus_stirfry', need: { lotus_root: 1, watercress: 1 } }, { out: 'bog_feast', need: { wild_rice: 1, lotus_root: 1, cranberry: 1, brook_trout: 1 } });
 const cvCrop = (id, days, seasons, extra = {}) => ({ days, item: extra.item || id, seasons, frames: [1, 2, 3, 4].map(n => `cv:${id}${n}`), ...extra });
@@ -23260,7 +23262,7 @@ function bicon(n, cls) {
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
 // the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
-{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-0020</div>'); } } catch (e) {} return r; }; }
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-0027</div>'); } } catch (e) {} return r; }; }
 
 /* ===== The farmer's states (29 Nov 2026)
    One place owns the farmer's look: which animation plays, which way they face, and whether they can be seen.

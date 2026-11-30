@@ -115,9 +115,11 @@ Object.assign(ITEMS, {
   watercress_salad: { name: 'Watercress Salad', stack: 99, eat: 50, sell: 190, desc: 'Crisp and peppery. Restores 50 energy.' },
   wildrice_pilaf: { name: 'Wild Rice Pilaf', stack: 99, eat: 160, sell: 430, buff: 'def', desc: 'Nutty marsh rice with carrots. Restores 160 energy, and your Fablemon get +10% Defence in battle for the rest of the day.' },
   cranberry_tart: { name: 'Cranberry Tart', stack: 99, eat: 140, sell: 560, buff: 'spd', desc: 'Sharp, sweet and sticky. Restores 140 energy, and your Fablemon get +10% Speed in battle for the rest of the day.' },
-  lotus_stirfry: { name: 'Lotus Stir-fry', stack: 99, eat: 180, sell: 640, buff: 'atk', desc: 'Crunchy lotus root and watercress. Restores 180 energy, and your Fablemon get +10% Attack in battle for the rest of the day.' },
-  bog_feast: { name: "Bog-Keeper's Feast", stack: 99, eat: 400, sell: 1600, buff: 'all', desc: 'Every treasure of the wetland on one plate. Restores 400 energy, and your Fablemon get +5% to every stat in battle for the rest of the day.' },
+  lotus_stirfry: { name: 'Lotus Stir-fry', stack: 99, eat: 120, sell: 230, buff: 'atk', desc: 'Crunchy lotus root and watercress. Restores 120 energy, and your Fablemon get +10% Attack in battle for the rest of the day.' },
+  bog_feast: { name: "Bog-Keeper's Feast", stack: 99, eat: 400, sell: 1350, buff: 'all', desc: 'Every treasure of the wetland on one plate. Restores 400 energy, and your Fablemon get +5% to every stat in battle for the rest of the day.' },
 });
+// 30 Nov: with lotus cheap (55g), the stir-fry sells for 230g (was 640g) and restores 120 (was 180), about the same
+// mark-up as the pilaf; the feast sells for 1,350g (was 1,600g), still about 2.5x its ingredients
 COOKING.push({ out: 'watercress_salad', need: { watercress: 2 } }, { out: 'wildrice_pilaf', need: { wild_rice: 1, carrot: 1 } }, { out: 'cranberry_tart', need: { cranberry: 2, honey: 1 } },
   { out: 'lotus_stirfry', need: { lotus_root: 1, watercress: 1 } }, { out: 'bog_feast', need: { wild_rice: 1, lotus_root: 1, cranberry: 1, brook_trout: 1 } });
 const cvCrop = (id, days, seasons, extra = {}) => ({ days, item: extra.item || id, seasons, frames: [1, 2, 3, 4].map(n => `cv:${id}${n}`), ...extra });
