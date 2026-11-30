@@ -112,7 +112,7 @@ function fishNight() {
   for (const [k, o] of Object.entries(S.objs || {})) {
     if (o.t !== 'fishhut') continue;
     const [x, y] = k.split(',').map(Number);
-    const helpers = S.mons.filter(m => m.job && m.loc === 'ranch' && hasType(m.sp, 'Tide') && Math.abs(m.job.x - x) <= JOB_R + 1 && Math.abs(m.job.y - y) <= JOB_R).length;
+    const helpers = S.mons.filter(m => m.job && m.loc === 'ranch' && hasType(m.sp, 'Tide') && (([a, b, c, d]) => x >= a - 1 && x <= c + 1 && y >= b && y <= d)(jobArea(m.job, m))).length;
     o.fish = o.fish || {};
     const total = Object.values(o.fish).reduce((a, b) => a + b, 0);
     for (let i = 0; i < 1 + helpers && total + i < 8; i++) { const f = FISH_ROLL(); o.fish[f] = (o.fish[f] || 0) + 1; }

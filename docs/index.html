@@ -12,7 +12,7 @@
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
-    var rep = 'Fablemon build 20261130-0226\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    var rep = 'Fablemon build 20261130-0248\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
     d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
@@ -574,15 +574,15 @@ body:has(.modal.show) #toast,body:has(#battle.show) #toast{top:auto !important;b
 }
 @media (orientation:landscape) and (min-width:900px) and (min-height:700px) and (max-height:899px){ #rtbMoves{width:min(calc(100vw / 1.3 - 236px),640px) !important} }
 </style>
-<link rel="manifest" href="manifest.webmanifest?v=20261130-022604">
-<link rel="apple-touch-icon" href="icon-180.png?v=20261130-022604">
-<link rel="icon" type="image/png" href="icon-192.png?v=20261130-022604">
+<link rel="manifest" href="manifest.webmanifest?v=20261130-024826">
+<link rel="apple-touch-icon" href="icon-180.png?v=20261130-024826">
+<link rel="icon" type="image/png" href="icon-192.png?v=20261130-024826">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Fablemon">
 <meta name="theme-color" content="#1f2a1e">
-<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261130-022604').catch(() => {}));
+<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261130-024826').catch(() => {}));
   // a new version took over: on the title screen, load it now; mid-game, leave it for next time
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (typeof S === 'undefined' || !S) location.reload(); });
   // 26 Nov: fetch the rest of the art for offline play only after a minute in the game, so it doesn't slow the first start
@@ -2955,7 +2955,7 @@ function openQuests() {
 setInterval(() => { try { checkQuests(); } catch (e) { } }, 1000);
 
 /* ------------------------------------------------------------ farm jobs
-   Fablemon at the ranch can be given a 7x7 work area on the farm. They work in
+   Fablemon at the ranch can be given a 9x9 work area on the farm (12x12 when fully evolved). They work in
    real time; fully evolved Fablemon work four times faster than first-stage ones. */
 const MON_STAGE = { brookstride: 2, rampartoad: 2.5, pyrebrash: 2.5, briamble: 2, kilnook: 2, weirlet: 2, fleecebolt: 2, whirlwyn: 2, cloverguard: 2, flintburrow: 2, staticwing: 2, duskcloak: 2, hedgerholt: 3, hearthrusk: 3, merewheel: 3 };
 const JOBS = {
@@ -2968,8 +2968,9 @@ const JOBS = {
   Spark: { name: 'Charger', desc: 'Charges compost bins and beehives in its area so they finish a day sooner. (It will power machines later.)' },
   Shade: { name: 'Night Forager', desc: 'Works after 7pm, finding Hearthberries and the odd Root Charm in its area.' },
 };
-const JOB_R = 3;
-const jobArea = j => [j.x - JOB_R, j.y - JOB_R, j.x + JOB_R, j.y + JOB_R];
+const JOB_R = 4;   // 30 Nov: 9x9 work areas (was 7x7); fully evolved Fablemon get 12x12 (one more tile to the right and below)
+const jobBig = m => !!(m && SPECIES[m.sp] && !SPECIES[m.sp].evo);
+const jobArea = (j, m) => { m = m || S.mons.find(q => q.job === j); const b = jobBig(m); return [j.x - JOB_R - b, j.y - JOB_R - b, j.x + JOB_R + 2 * b, j.y + JOB_R + 2 * b]; };
 const monStage = m => MON_STAGE[m.sp] || 1;
 const jobOf = m => JOBS[SPECIES[m.sp].type];
 const workers = () => S.ranch === 2 ? S.mons.filter(m => m.loc === 'ranch' && m.out && m.job && jobOf(m)) : [];
@@ -3139,7 +3140,7 @@ function openJobPicker(m) {
   closeModal();
   const J = jobOf(m), start = m.job ? { cx: m.job.x, by: m.job.y } : { cx: ranchDoor().x, by: ranchDoor().y + 5 };
   scene.buildPreview({
-    zone: true, name: `${monName(m)}: ${J.name}`, desc: J.desc, at: start, areaFor: a => jobArea({ x: a.cx, y: a.by }),
+    zone: true, name: `${monName(m)}: ${J.name}`, desc: J.desc, at: start, areaFor: a => jobArea({ x: a.cx, y: a.by }, m),
     targetsIn: area => new Set(jobTargets(m, area).map(t => t.x + ',' + t.y)),
     speed: monStage(m) === 2.5 ? 'Quick (final form)' : ['', 'Slow (stage 1)', 'Steady (stage 2)', 'Fast (fully evolved)'][monStage(m)],
     onBuild: at => {
@@ -5672,7 +5673,8 @@ class Route extends World {
     // a murky green haze over the bog until its own art arrives
     if (RC.murk && !RC.bog) { this.add.rectangle(0, 0, RW * T, RH * T, 0x2e4a2a, .22).setOrigin(0).setDepth(9e6 - 30); for (let i = 0; i < 14; i++) { const m = this.add.ellipse(hash(i, 3) * RW * T, hash(i, 9) * RH * T, 120, 40, 0xe8f0e0, .10).setDepth(9e6 - 29); this.tweens.add({ targets: m, x: m.x + 60, alpha: .04, duration: 6000 + i * 400, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); } }
     this.grassSpr = {};
-    for (let i = 0; i < RW * RH; i++) if (R.grass[i] >= 0) { const x = i % RW, y = (i / RW) | 0; this.grassSpr[i] = RC.bog ? this.add.image(x * T + 8, y * T + 16, 'bog', 'bog_grass').setOrigin(.5, 1).setDepth(y * T + 15.6) : this.add.image(x * T + 8, y * T + 16, 'objects', 'tall_grass').setOrigin(.5, 1).setDepth(y * T + 15.6); if (hash(x * 3, y) < .35) this.tweens.add({ targets: this.grassSpr[i], angle: { from: -2.5, to: 2.5 }, duration: 1800 + hash(x, y) * 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: hash(y, x) * 1500 }); }
+    const propAt = new Set([...R.border, ...R.deco.filter(d => !d.flat)].map(d => d.y * RW + d.x));   // (30 Nov: the dense HD grass hid bushes and flowers standing in it: draw it behind them)
+    for (let i = 0; i < RW * RH; i++) if (R.grass[i] >= 0) { const x = i % RW, y = (i / RW) | 0, gd = y * T + (propAt.has(i) ? 14.5 : 15.6); this.grassSpr[i] = RC.bog ? this.add.image(x * T + 8, y * T + 16, 'bog', 'bog_grass').setOrigin(.5, 1).setDepth(gd) : this.add.image(x * T + 8, y * T + 16, 'objects', 'tall_grass').setOrigin(.5, 1).setDepth(gd); if (hash(x * 3, y) < .35) this.tweens.add({ targets: this.grassSpr[i], angle: { from: -2.5, to: 2.5 }, duration: 1800 + hash(x, y) * 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: hash(y, x) * 1500 }); }
     for (const n of (RC.npcs || []).filter(n => !(n.hideIf && n.hideIf()))) { const sp2 = this.add.sprite(n.x * T + 8, n.y * T + 15, n.tex || 'tr_' + n.kind, DIRS.indexOf(n.dir) * 4).setOrigin(.5, 1).setDepth(n.y * T + 15); this.shadow(sp2, 12, 5); }
     for (const b of RC.buildings || []) { const fr = b.repair && !(b.done ? b.done() : bhDone(b.id)) ? b.old : b.frame; const im = this.add.image(b.cx * T + 8, b.by * T + 16, b.atlas || 'town', fr).setOrigin(.5, 1).setDepth(b.by * T + 15); im.noShadow = 1; this.tall.push(im); }
     for (const [k, v] of Object.entries(ROUTE_SIGNS)) {
@@ -6305,7 +6307,7 @@ function fishNight() {
   for (const [k, o] of Object.entries(S.objs || {})) {
     if (o.t !== 'fishhut') continue;
     const [x, y] = k.split(',').map(Number);
-    const helpers = S.mons.filter(m => m.job && m.loc === 'ranch' && hasType(m.sp, 'Tide') && Math.abs(m.job.x - x) <= JOB_R + 1 && Math.abs(m.job.y - y) <= JOB_R).length;
+    const helpers = S.mons.filter(m => m.job && m.loc === 'ranch' && hasType(m.sp, 'Tide') && (([a, b, c, d]) => x >= a - 1 && x <= c + 1 && y >= b && y <= d)(jobArea(m.job, m))).length;
     o.fish = o.fish || {};
     const total = Object.values(o.fish).reduce((a, b) => a + b, 0);
     for (let i = 0; i < 1 + helpers && total + i < 8; i++) { const f = FISH_ROLL(); o.fish[f] = (o.fish[f] || 0) + 1; }
@@ -23281,7 +23283,7 @@ function bicon(n, cls) {
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
 // the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
-{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-0226</div>'); } } catch (e) {} return r; }; }
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-0248</div>'); } } catch (e) {} return r; }; }
 
 /* ===== The farmer's states (29 Nov 2026)
    One place owns the farmer's look: which animation plays, which way they face, and whether they can be seen.

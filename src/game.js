@@ -2103,7 +2103,7 @@ function openQuests() {
 setInterval(() => { try { checkQuests(); } catch (e) { } }, 1000);
 
 /* ------------------------------------------------------------ farm jobs
-   Fablemon at the ranch can be given a 7x7 work area on the farm. They work in
+   Fablemon at the ranch can be given a 9x9 work area on the farm (12x12 when fully evolved). They work in
    real time; fully evolved Fablemon work four times faster than first-stage ones. */
 const MON_STAGE = { brookstride: 2, rampartoad: 2.5, pyrebrash: 2.5, briamble: 2, kilnook: 2, weirlet: 2, fleecebolt: 2, whirlwyn: 2, cloverguard: 2, flintburrow: 2, staticwing: 2, duskcloak: 2, hedgerholt: 3, hearthrusk: 3, merewheel: 3 };
 const JOBS = {
@@ -2116,8 +2116,9 @@ const JOBS = {
   Spark: { name: 'Charger', desc: 'Charges compost bins and beehives in its area so they finish a day sooner. (It will power machines later.)' },
   Shade: { name: 'Night Forager', desc: 'Works after 7pm, finding Hearthberries and the odd Root Charm in its area.' },
 };
-const JOB_R = 3;
-const jobArea = j => [j.x - JOB_R, j.y - JOB_R, j.x + JOB_R, j.y + JOB_R];
+const JOB_R = 4;   // 30 Nov: 9x9 work areas (was 7x7); fully evolved Fablemon get 12x12 (one more tile to the right and below)
+const jobBig = m => !!(m && SPECIES[m.sp] && !SPECIES[m.sp].evo);
+const jobArea = (j, m) => { m = m || S.mons.find(q => q.job === j); const b = jobBig(m); return [j.x - JOB_R - b, j.y - JOB_R - b, j.x + JOB_R + 2 * b, j.y + JOB_R + 2 * b]; };
 const monStage = m => MON_STAGE[m.sp] || 1;
 const jobOf = m => JOBS[SPECIES[m.sp].type];
 const workers = () => S.ranch === 2 ? S.mons.filter(m => m.loc === 'ranch' && m.out && m.job && jobOf(m)) : [];
@@ -2287,7 +2288,7 @@ function openJobPicker(m) {
   closeModal();
   const J = jobOf(m), start = m.job ? { cx: m.job.x, by: m.job.y } : { cx: ranchDoor().x, by: ranchDoor().y + 5 };
   scene.buildPreview({
-    zone: true, name: `${monName(m)}: ${J.name}`, desc: J.desc, at: start, areaFor: a => jobArea({ x: a.cx, y: a.by }),
+    zone: true, name: `${monName(m)}: ${J.name}`, desc: J.desc, at: start, areaFor: a => jobArea({ x: a.cx, y: a.by }, m),
     targetsIn: area => new Set(jobTargets(m, area).map(t => t.x + ',' + t.y)),
     speed: monStage(m) === 2.5 ? 'Quick (final form)' : ['', 'Slow (stage 1)', 'Steady (stage 2)', 'Fast (fully evolved)'][monStage(m)],
     onBuild: at => {
@@ -4820,7 +4821,8 @@ class Route extends World {
     // a murky green haze over the bog until its own art arrives
     if (RC.murk && !RC.bog) { this.add.rectangle(0, 0, RW * T, RH * T, 0x2e4a2a, .22).setOrigin(0).setDepth(9e6 - 30); for (let i = 0; i < 14; i++) { const m = this.add.ellipse(hash(i, 3) * RW * T, hash(i, 9) * RH * T, 120, 40, 0xe8f0e0, .10).setDepth(9e6 - 29); this.tweens.add({ targets: m, x: m.x + 60, alpha: .04, duration: 6000 + i * 400, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); } }
     this.grassSpr = {};
-    for (let i = 0; i < RW * RH; i++) if (R.grass[i] >= 0) { const x = i % RW, y = (i / RW) | 0; this.grassSpr[i] = RC.bog ? this.add.image(x * T + 8, y * T + 16, 'bog', 'bog_grass').setOrigin(.5, 1).setDepth(y * T + 15.6) : this.add.image(x * T + 8, y * T + 16, 'objects', 'tall_grass').setOrigin(.5, 1).setDepth(y * T + 15.6); if (hash(x * 3, y) < .35) this.tweens.add({ targets: this.grassSpr[i], angle: { from: -2.5, to: 2.5 }, duration: 1800 + hash(x, y) * 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: hash(y, x) * 1500 }); }
+    const propAt = new Set([...R.border, ...R.deco.filter(d => !d.flat)].map(d => d.y * RW + d.x));   // (30 Nov: the dense HD grass hid bushes and flowers standing in it: draw it behind them)
+    for (let i = 0; i < RW * RH; i++) if (R.grass[i] >= 0) { const x = i % RW, y = (i / RW) | 0, gd = y * T + (propAt.has(i) ? 14.5 : 15.6); this.grassSpr[i] = RC.bog ? this.add.image(x * T + 8, y * T + 16, 'bog', 'bog_grass').setOrigin(.5, 1).setDepth(gd) : this.add.image(x * T + 8, y * T + 16, 'objects', 'tall_grass').setOrigin(.5, 1).setDepth(gd); if (hash(x * 3, y) < .35) this.tweens.add({ targets: this.grassSpr[i], angle: { from: -2.5, to: 2.5 }, duration: 1800 + hash(x, y) * 900, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: hash(y, x) * 1500 }); }
     for (const n of (RC.npcs || []).filter(n => !(n.hideIf && n.hideIf()))) { const sp2 = this.add.sprite(n.x * T + 8, n.y * T + 15, n.tex || 'tr_' + n.kind, DIRS.indexOf(n.dir) * 4).setOrigin(.5, 1).setDepth(n.y * T + 15); this.shadow(sp2, 12, 5); }
     for (const b of RC.buildings || []) { const fr = b.repair && !(b.done ? b.done() : bhDone(b.id)) ? b.old : b.frame; const im = this.add.image(b.cx * T + 8, b.by * T + 16, b.atlas || 'town', fr).setOrigin(.5, 1).setDepth(b.by * T + 15); im.noShadow = 1; this.tall.push(im); }
     for (const [k, v] of Object.entries(ROUTE_SIGNS)) {
