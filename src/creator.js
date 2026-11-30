@@ -314,3 +314,16 @@ if (CCX) {
     } });
   };
 }
+
+
+/* 30 Nov: the game now focuses on one farmer, the straw-hat farmer (the HD character). The farmer choice, the
+   creator and the Wardrobe are switched off; any save with a creator look or another classic farmer becomes him. */
+const ONE_LOOK = { p: 'straw', c: 0 };
+lookPrepare = async function () {
+  if (!S || !HD_FARMER) return;
+  PENDING_LOOK = null; S.look = { ...ONE_LOOK };
+  LOOK_SRC = await lookSheets(S.look);
+  const P = HD['port_' + LOOKS.straw.port]; if (P) PLAYER_PIC = [P[0], P[1]];
+};
+openLook = function ({ onDone }) { if (onDone) onDone({ ...ONE_LOOK }); };
+openWardrobe = function () {};

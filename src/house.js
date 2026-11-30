@@ -28,8 +28,8 @@ const FURN = {
   // the second collection
   f_sofa: { name: 'Sage Sofa', w: 2, h: 1, desc: 'A deep green sofa with leaf cushions and a checked throw.' },
   f_coffeetable: { name: 'Oak Coffee Table', w: 1, h: 1, desc: 'A low round table with painted leaves.' },
-  f_wardrobe: { name: 'Carved Wardrobe', w: 2, h: 1, use: 'look', desc: 'A tall wardrobe carved with leaves. Change your look at it.' },
-  f_mirror: { name: 'Oval Dressing Mirror', w: 1, h: 1, use: 'look', desc: 'A standing mirror. Change your look in it.' },
+  f_wardrobe: { name: 'Carved Wardrobe', w: 2, h: 1, use: 'chest', desc: 'A tall wardrobe carved with leaves. Store your things in it.' },
+  f_mirror: { name: 'Oval Dressing Mirror', w: 1, h: 1, desc: 'A standing mirror with a carved frame.' },
   f_rocker: { name: 'Rocking Chair', w: 1, h: 1, desc: 'A rocking chair with a green cushion.' },
   f_runner: { name: 'Woven Runner', w: 2, h: 2, flat: true, desc: 'A long woven runner with a leaf pattern. Furniture can stand on it.' },
   f_fireplace: { name: 'Cottage Fireplace', w: 2, h: 1, glow: true, warm: true, desc: 'A brick hearth with a crackling fire.' },

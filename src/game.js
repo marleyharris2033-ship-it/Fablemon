@@ -1080,7 +1080,6 @@ function openMenu() {
     ['map', '🗺️', 'Map'], ['tasks', '📜', 'Tasks'], ['journal', '📖', 'Journal'],
     ['friends', '💛', 'Friends'], ['cal', '📅', 'Calendar'], ['house', '🏡', 'House'],
     ['move', '✋', 'Move things'], ['settings', '⚙️', 'Settings'], ['export', '💾', 'Back up'],
-    ['look', '👕', 'Wardrobe'],
     ...(typeof mtMenuTile === 'function' ? mtMenuTile() : []),
     ...(typeof linkMenuTile === 'function' ? linkMenuTile() : []),
     ...(vdFileCount() ? [['files', ICONS.files ? `<img src="${ICONS.files}" style="width:1.4em;height:1.4em;vertical-align:middle">` : '🗂️', 'Files']] : []),

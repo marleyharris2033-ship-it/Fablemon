@@ -12,7 +12,7 @@
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
-    var rep = 'Fablemon build 20261130-0302\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    var rep = 'Fablemon build 20261130-0320\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
     d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
@@ -1918,7 +1918,6 @@ function openMenu() {
     ['map', '🗺️', 'Map'], ['tasks', '📜', 'Tasks'], ['journal', '📖', 'Journal'],
     ['friends', '💛', 'Friends'], ['cal', '📅', 'Calendar'], ['house', '🏡', 'House'],
     ['move', '✋', 'Move things'], ['settings', '⚙️', 'Settings'], ['export', '💾', 'Back up'],
-    ['look', '👕', 'Wardrobe'],
     ...(typeof mtMenuTile === 'function' ? mtMenuTile() : []),
     ...(typeof linkMenuTile === 'function' ? linkMenuTile() : []),
     ...(vdFileCount() ? [['files', ICONS.files ? `<img src="${ICONS.files}" style="width:1.4em;height:1.4em;vertical-align:middle">` : '🗂️', 'Files']] : []),
@@ -12714,6 +12713,19 @@ if (CCX) {
   };
 }
 
+
+/* 30 Nov: the game now focuses on one farmer, the straw-hat farmer (the HD character). The farmer choice, the
+   creator and the Wardrobe are switched off; any save with a creator look or another classic farmer becomes him. */
+const ONE_LOOK = { p: 'straw', c: 0 };
+lookPrepare = async function () {
+  if (!S || !HD_FARMER) return;
+  PENDING_LOOK = null; S.look = { ...ONE_LOOK };
+  LOOK_SRC = await lookSheets(S.look);
+  const P = HD['port_' + LOOKS.straw.port]; if (P) PLAYER_PIC = [P[0], P[1]];
+};
+openLook = function ({ onDone }) { if (onDone) onDone({ ...ONE_LOOK }); };
+openWardrobe = function () {};
+
 /* ============================================================ Painted ground
    The user's seamless painted textures (tools/art/cut_ground.py -> ASSET.ground) replace the old pixel terrain.
    The ground is painted into a few big canvases at GK times game resolution: every texture is laid in world
@@ -13127,8 +13139,8 @@ const FURN = {
   // the second collection
   f_sofa: { name: 'Sage Sofa', w: 2, h: 1, desc: 'A deep green sofa with leaf cushions and a checked throw.' },
   f_coffeetable: { name: 'Oak Coffee Table', w: 1, h: 1, desc: 'A low round table with painted leaves.' },
-  f_wardrobe: { name: 'Carved Wardrobe', w: 2, h: 1, use: 'look', desc: 'A tall wardrobe carved with leaves. Change your look at it.' },
-  f_mirror: { name: 'Oval Dressing Mirror', w: 1, h: 1, use: 'look', desc: 'A standing mirror. Change your look in it.' },
+  f_wardrobe: { name: 'Carved Wardrobe', w: 2, h: 1, use: 'chest', desc: 'A tall wardrobe carved with leaves. Store your things in it.' },
+  f_mirror: { name: 'Oval Dressing Mirror', w: 1, h: 1, desc: 'A standing mirror with a carved frame.' },
   f_rocker: { name: 'Rocking Chair', w: 1, h: 1, desc: 'A rocking chair with a green cushion.' },
   f_runner: { name: 'Woven Runner', w: 2, h: 2, flat: true, desc: 'A long woven runner with a leaf pattern. Furniture can stand on it.' },
   f_fireplace: { name: 'Cottage Fireplace', w: 2, h: 1, glow: true, warm: true, desc: 'A brick hearth with a crackling fire.' },
@@ -23271,7 +23283,7 @@ function bicon(n, cls) {
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
 // the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
-{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-0302</div>'); } } catch (e) {} return r; }; }
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-0320</div>'); } } catch (e) {} return r; }; }
 
 /* ===== The farmer's states (29 Nov 2026)
    One place owns the farmer's look: which animation plays, which way they face, and whether they can be seen.
