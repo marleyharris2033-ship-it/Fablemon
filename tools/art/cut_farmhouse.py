@@ -26,6 +26,19 @@ src = Image.open(A + 'farmhouse-empty.png').convert('RGB'); a = np.asarray(src).
 WALL_H, BEAM_H, FLOOR_Y, BOT_Y = 332, 52, 331, 1078
 
 
+# 30 Nov: the player asked for a darker oak floor, and for the small pieces to be sized to fit their space
+SCALE = {'bed': 1.22, 'bedside': 1.2, 'chest': 1.23, 'stool': 1.5, 'dresser': 1.15, 'bench': 1.2, 'bookcase': 1.3, 'desk': 1.2, 'fern': 1.35,
+         'lamp': 2.0, 'wardrobe': 1.15, 'mirror': 1.35, 'icebox': 1.25, 'churn': 1.6, 'sewing': 1.4, 'potting': 1.2, 'bowls': 1.35, 'scratcher': 1.4, 'cattree': 1.3}
+
+
+def dark_oak(im):
+    """light pine planks -> a darker, richer oak (keeps the grain: darken, push a touch redder, a little more colour)"""
+    a = np.asarray(im).astype(np.float32) / 255
+    g = a.mean(2, keepdims=True); a = g + (a - g) * .55             # take most of the orange out
+    a = a ** 1.25 * np.array([.74, .58, .44])                          # then a deep warm brown
+    return Image.fromarray((a * 255).astype(np.uint8))
+
+
 def crop(x0, y0, x1, y1): return src.crop((x0, y0, x1, y1))
 
 
@@ -57,7 +70,7 @@ def room(W, H):
     while y < PH:
         r = rows[i % len(rows)]; off = int(rng.integers(0, r.width)); line = Image.new('RGB', (PW + r.width, r.height)); x = -off
         while x < PW: line.paste(r, (x, 0)); x += r.width
-        im.paste(line.crop((0, 0, PW, r.height)), (0, y)); y += r.height; i += 1
+        im.paste(dark_oak(line.crop((0, 0, PW, r.height))), (0, y)); y += r.height; i += 1
     # side borders
     for x0, x1, dx in [(0, 18, 0), (1384, 1402, PW - 18)]:
         seg = crop(x0, 420, x1, 1000); yy = FLOOR_Y
@@ -91,7 +104,7 @@ def main():
     for k, f in [*((k, A + 'furniture/' + f) for k, f in FURN.items()), *((k, 'art_incoming/farmhouse2/furniture/' + f) for k, f in FURN2.items())]:
         im = Image.open(f + '.png').convert('RGBA')
         im = im.crop(im.getbbox())
-        ims['f_' + k] = im.resize((max(1, round(im.width * K / TP)), max(1, round(im.height * K / TP))), Image.LANCZOS)
+        sk = K / TP * SCALE.get(k, 1); ims['f_' + k] = im.resize((max(1, round(im.width * sk)), max(1, round(im.height * sk))), Image.LANCZOS)
         ic = im.copy(); ic.thumbnail((68, 68), Image.LANCZOS); sq = Image.new('RGBA', (72, 72)); sq.paste(ic, ((72 - ic.width) // 2, (72 - ic.height) // 2), ic)
         ims['i_f_' + k] = sq
     W = 1024; x = y = rowh = 0; pos = {}

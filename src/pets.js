@@ -4,7 +4,7 @@
    petted once a day. S.pets = { key: { love, day, petted } }. Loaded after house.js. */
 const PETS = {
   bramble: { name: 'Bramble', kind: 'terrier', fee: 500, about: 'A scruffy terrier with boundless energy. Loves a kennel of his own.', beds: ['f_kennel', 'f_basket', 'f_windowseat'], sound: 'woof', speed: 1.3 },
-  marmalade: { name: 'Marmalade', kind: 'tabby cat', fee: 500, about: 'A fluffy ginger tabby. Sleeps eighteen hours a day, preferably up high.', beds: ['f_cattree', 'f_windowseat', 'f_basket', 'f_sofa'], sound: 'purr', speed: .9 },
+  marmalade: { name: 'Marmalade', kind: 'tuxedo cat', fee: 500, about: 'A fluffy black-and-white tuxedo cat. Sleeps eighteen hours a day, preferably up high.', beds: ['f_cattree', 'f_windowseat', 'f_basket', 'f_sofa'], sound: 'purr', speed: .9 },
   clover: { name: 'Clover', kind: 'lop rabbit', fee: 400, about: 'A soft cream lop. Shy at first, then follows you everywhere.', beds: ['f_basket', 'f_rug'], sound: 'pop', speed: 1 },
   pip: { name: 'Pip', kind: 'ferret', fee: 400, about: 'A curious ferret who has to investigate every corner.', beds: ['f_basket', 'f_kennel'], sound: 'pop', speed: 1.4 },
   hazel: { name: 'Hazel', kind: 'hedgehog', fee: 300, about: 'A tiny, prickly hedgehog with a very big appetite.', beds: ['f_basket', 'f_terrarium'], sound: 'pop', speed: .7 },
