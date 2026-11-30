@@ -197,6 +197,15 @@ def items():
     for iid, o, (w, h) in (('sprinkler', g[0], tuple(old['objs']['sprinkler2'][:2])), ('scarecrow', g[1], (20, 28)), ('chest', g[2], (16, 14))):
         k = 22 * K / max(o['mask'].shape); im = H.soft(o, k); c = Image.new('RGBA', (24 * K, 24 * K))
         c.paste(im, ((24 * K - im.width) // 2, 23 * K - im.height), im); ims['i_' + iid] = c; ims['o_' + iid] = fit_building(o, w, h)
+    # 30 Nov: the side buttons' icons (Backpack, Crafting, Menu): their own transparency, plus any white joined to the edge cut away
+    from scipy import ndimage
+    for n in ('bag', 'craft', 'menu'):
+        a = np.asarray(Image.open(f'art_incoming/hud/{n}.png').convert('RGBA')).astype(np.int16)
+        white = (a[..., :3].min(2) > 228); lab, _ = ndimage.label(white); edge = set(lab[0]) | set(lab[-1]) | set(lab[:, 0]) | set(lab[:, -1]); edge.discard(0)
+        bg = np.isin(lab, list(edge)); bg = ndimage.binary_dilation(bg, iterations=2) & (a[..., :3].min(2) > 200)
+        a[..., 3] = np.where(bg, 0, a[..., 3]); im = Image.fromarray(a.astype(np.uint8), 'RGBA'); im = im.crop(im.getbbox())
+        k = 184 / max(im.size); im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        c = Image.new('RGBA', (192, 192)); c.paste(im, ((192 - im.width) // 2, (192 - im.height) // 2), im); ims['i_' + n] = c
     pack(ims, 'items'); print('items', sum(k.startswith('i_') for k in ims), 'icons,', sum(k.startswith('o_') for k in ims), 'objects')
 
 

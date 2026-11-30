@@ -56,6 +56,7 @@
 #topbtns .sq{border:0 !important;width:52px !important;height:52px !important;background:url(__UI_sq__) center/100% 100% no-repeat !important}
 #topbtns .sq:active{background-image:url(__UI_sq_dn__) !important;transform:scale(.94)}
 #topbtns .sq img{width:30px !important;height:30px !important}
+#topbtns #bBag img,#topbtns #bCraft img,#topbtns #bMenu img{width:40px !important;height:40px !important;image-rendering:auto !important}   /* 30 Nov: the painted icons fill the frame */
 #hotbar{border-style:solid !important;border-color:transparent !important;border-width:9px 12px !important;border-image:url(__UI_tray__) 34 fill stretch !important;background:none !important;padding:0 !important;gap:3px !important}
 #energy{border:0 !important;background:url(__UI_energy__) center/100% 100% no-repeat !important;width:26px !important;padding:15px 8px !important}
 #energy .fill{background:url(__UI_energy_fill__) center/100% 100% no-repeat !important;border-radius:6px !important}
