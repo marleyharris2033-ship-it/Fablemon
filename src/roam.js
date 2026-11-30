@@ -81,7 +81,7 @@ Object.assign(Route.prototype, {
     else { r.dir = DIRS[Math.floor(Math.random() * 4)]; r.spr.setFrame(DIRS.indexOf(r.dir) * 4); }
   },
   roamBang(r) {
-    const t = this.add.text(r.spr.x, r.spr.y - r.spr.displayHeight - 2, '!', { fontFamily: 'monospace', fontSize: '12px', color: '#fff', stroke: '#b03020', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e6 - 20);
+    const t = this.add.text(r.spr.x, r.spr.y - r.spr.displayHeight - 2, '!', { fontFamily: 'Fable, Georgia, serif', fontSize: '12px', color: '#fff', stroke: '#b03020', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e6 - 20);
     this.tweens.add({ targets: t, y: t.y - 6, alpha: 0, delay: 500, duration: 400, onComplete: () => t.destroy() }); Sound.play('pop');
   },
   roamEngage(r) {

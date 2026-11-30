@@ -8,13 +8,13 @@
   function show(msg, where) {
     if (shown++ > 2 || !msg || /^Script error\.?$/.test(msg) || /ResizeObserver/.test(msg)) return;
     var d = document.getElementById('fmErr');
-    if (!d) { d = document.createElement('div'); d.id = 'fmErr'; d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;background:#5a1e14;color:#fff;font:600 12px/1.35 system-ui,sans-serif;padding:8px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.5);word-break:break-word';
+    if (!d) { d = document.createElement('div'); d.id = 'fmErr'; d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;background:#5a1e14;color:#fff;font:600 12px/1.35 Fable,Georgia,serif;padding:8px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.5);word-break:break-word';
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
     var rep = 'Fablemon build __BUILD__\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
-    d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
+    d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px Fable,Georgia,serif;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
   }
   addEventListener('error', function (e) { if (e && e.message) show(e.message, (e.filename ? e.filename.split('/').pop() : '') + ':' + (e.lineno || '') + ':' + (e.colno || '')); });
@@ -24,10 +24,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Fablemon: Wild Roots</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--ui:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,sans-serif;--pix:"Pixelify Sans",var(--ui);--cream:#fbf3d9;--cream2:#efe2b8;--green:#1f4d2b;--green2:#2f6b3a;--gold:#f2c14e;--gold2:#d99a1e;--ink:#2a2420}
+:root{--ui:"Fable",Georgia,serif;--pix:"Fable",Georgia,serif;--cream:#fbf3d9;--cream2:#efe2b8;--green:#1f4d2b;--green2:#2f6b3a;--gold:#f2c14e;--gold2:#d99a1e;--ink:#2a2420}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d2b1d;font-family:var(--ui);font-variant-numeric:tabular-nums lining-nums;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
 #game{position:fixed;inset:0}

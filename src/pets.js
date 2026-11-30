@@ -93,7 +93,7 @@ House.prototype.petNap = function (pet) {
       const cx = (f.x + F.w / 2) * T, cy = F.flat ? (f.y + F.h / 2) * T + 6 : (f.y + F.h) * T - (id === 'f_cattree' ? 12 : 3);
       this.tweens.add({ targets: pet.spr, x: cx, y: cy, duration: 320, ease: 'Quad.out', onUpdate: () => this.petDepth(pet), onComplete: () => {
         pet.moving = false; pet.spr.setFrame(0); this.petDepth(pet); pet.until = this.time.now + 9000 + Math.random() * 12000;
-        pet.zz = this.add.text(pet.spr.x + 2, pet.spr.y - pet.spr.displayHeight - 2, 'z', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '8px', color: '#ffffff', stroke: '#2a1e1a', strokeThickness: 2 }).setDepth(9e6 - 6).setResolution(4);
+        pet.zz = this.add.text(pet.spr.x + 2, pet.spr.y - pet.spr.displayHeight - 2, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '8px', color: '#ffffff', stroke: '#2a1e1a', strokeThickness: 2 }).setDepth(9e6 - 6).setResolution(4);
         this.tweens.add({ targets: pet.zz, y: '-=5', alpha: .2, yoyo: true, repeat: -1, duration: 1200 });
       } });
     };
@@ -130,7 +130,7 @@ House.prototype.petPet = function (pet) {
   if (first) { me.petted = S.day; me.love = Math.min(10, (me.love || 0) + 1); }
   Sound.play(P.sound === 'woof' || P.sound === 'purr' ? 'pop' : P.sound);
   for (let i = 0; i < (first ? 3 : 1); i++) {
-    const h = this.add.text(pet.spr.x + (i - 1) * 5, pet.spr.y - pet.spr.displayHeight, '♥', { fontFamily: 'system-ui', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
+    const h = this.add.text(pet.spr.x + (i - 1) * 5, pet.spr.y - pet.spr.displayHeight, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
     this.tweens.add({ targets: h, y: h.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => h.destroy() });
   }
   const moods = { terrier: ['wags his whole body', 'rolls over for a belly rub', 'licks your hand'], 'tuxedo cat': ['purrs like a little engine', 'headbutts your hand', 'blinks at you slowly'], 'lop rabbit': ['nose-twitches happily', 'flops onto its side', 'nudges your fingers'],

@@ -130,7 +130,7 @@ hdItems = async function () {
 function lvLove(a, n) { a.love = Math.max(0, Math.min(1000, (a.love || 0) + n)); }
 function lvHeartsFx(sc, spr, n = 3) {
   for (let i = 0; i < n; i++) {
-    const h = sc.add.text(spr.x + (i - 1) * 5, spr.y - spr.displayHeight * .8, '♥', { fontFamily: 'system-ui', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
+    const h = sc.add.text(spr.x + (i - 1) * 5, spr.y - spr.displayHeight * .8, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
     sc.tweens.add({ targets: h, y: h.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => h.destroy() });
   }
 }

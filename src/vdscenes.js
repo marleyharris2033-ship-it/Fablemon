@@ -138,7 +138,7 @@ async function csFlood(sc) {
     }
     if (t && t.spr) {
       await csPan(sc, t.spr.x, t.spr.y - 16, 700);
-      const mark = sc.add.text(t.spr.x, t.spr.y - 34, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5).setDepth(9e6);
+      const mark = sc.add.text(t.spr.x, t.spr.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5).setDepth(9e6);
       sc.tweens.add({ targets: t.spr, y: t.spr.y - 5, yoyo: true, repeat: 1, duration: 140 }); Sound.play('encounter');
       await csWait(800); mark.destroy();
     }

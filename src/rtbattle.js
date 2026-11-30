@@ -422,7 +422,7 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
   function floatTxt(f, t, col, size = 12) {
     const sc = st && st.sc; if (!sc || !f || !f.spr || !f.spr.active) return;
     const x = f.x + (Math.random() - .5) * 8, y = f.y - f.spr.displayHeight - 2;
-    const tx = sc.add.text(x, y, t, { fontFamily: 'monospace', fontSize: size + 'px', fontStyle: 'bold', color: col, stroke: '#000', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e5 + 5).setResolution(3);
+    const tx = sc.add.text(x, y, t, { fontFamily: 'Fable, Georgia, serif', fontSize: size + 'px', fontStyle: 'bold', color: col, stroke: '#000', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e5 + 5).setResolution(3);
     tx.setScale(.4); sc.tweens.add({ targets: tx, scale: size >= 15 ? 1.35 : 1.1, duration: 110, ease: 'Back.out', onComplete: () => sc.tweens.add({ targets: tx, scale: 1, duration: 90 }) });
     sc.tweens.add({ targets: tx, y: y - 16, alpha: 0, delay: 380, duration: 520, onComplete: () => tx.destroy() });
   }

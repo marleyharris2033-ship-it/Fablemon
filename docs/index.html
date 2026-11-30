@@ -8,13 +8,13 @@
   function show(msg, where) {
     if (shown++ > 2 || !msg || /^Script error\.?$/.test(msg) || /ResizeObserver/.test(msg)) return;
     var d = document.getElementById('fmErr');
-    if (!d) { d = document.createElement('div'); d.id = 'fmErr'; d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;background:#5a1e14;color:#fff;font:600 12px/1.35 system-ui,sans-serif;padding:8px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.5);word-break:break-word';
+    if (!d) { d = document.createElement('div'); d.id = 'fmErr'; d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;background:#5a1e14;color:#fff;font:600 12px/1.35 Fable,Georgia,serif;padding:8px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.5);word-break:break-word';
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
-    var rep = 'Fablemon build 20261130-1252\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    var rep = 'Fablemon build 20261130-1422\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
-    d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
+    d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px Fable,Georgia,serif;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
   }
   addEventListener('error', function (e) { if (e && e.message) show(e.message, (e.filename ? e.filename.split('/').pop() : '') + ':' + (e.lineno || '') + ':' + (e.colno || '')); });
@@ -24,10 +24,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Fablemon: Wild Roots</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--ui:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,sans-serif;--pix:"Pixelify Sans",var(--ui);--cream:#fbf3d9;--cream2:#efe2b8;--green:#1f4d2b;--green2:#2f6b3a;--gold:#f2c14e;--gold2:#d99a1e;--ink:#2a2420}
+:root{--ui:"Fable",Georgia,serif;--pix:"Fable",Georgia,serif;--cream:#fbf3d9;--cream2:#efe2b8;--green:#1f4d2b;--green2:#2f6b3a;--gold:#f2c14e;--gold2:#d99a1e;--ink:#2a2420}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d2b1d;font-family:var(--ui);font-variant-numeric:tabular-nums lining-nums;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
 #game{position:fixed;inset:0}
@@ -390,7 +388,8 @@ body.dpad #joy .knob{display:none} body.dpad #joy .dpad{display:block}
 /* ===== Cosy carved-wood UI (27 Nov 2026). Loaded last, so it restyles the older pixel frames.
    Each UI-piece placeholder is swapped by build.py for src/ui/<piece>.webp. Slices are in source pixels; widths in CSS px. */
 @font-face{font-family:"Fable";src:url(a/81119cc763025eb6.woff) format("woff");font-weight:700;font-display:block}
-:root{--pix:"Fable",Georgia,serif;--wood:#6b3a17;--wood2:#8a4f1f;--cream:#ffe9c2;--cream2:#f3d6a2;--ink:#3b2412;--leaf:#4f7d24}
+@font-face{font-family:"Fable";src:url(a/153af318025b9a1b.woff) format("woff");font-weight:100 600;font-display:block}   /* 30 Nov: one font for the whole game (Lora): medium for reading, bold for titles */
+:root{--pix:"Fable",Georgia,serif;--ui:"Fable",Georgia,serif;--wood:#6b3a17;--wood2:#8a4f1f;--cream:#ffe9c2;--cream2:#f3d6a2;--ink:#3b2412;--leaf:#4f7d24}
 
 /* ---- windows */
 .modal{background:radial-gradient(ellipse at center,rgba(20,12,6,.35),rgba(10,6,2,.62))}
@@ -574,16 +573,19 @@ body:has(.modal.show) #toast,body:has(#battle.show) #toast{top:auto !important;b
   #rtbSide{right:calc(62px + env(safe-area-inset-right)) !important;bottom:calc(84px + env(safe-area-inset-bottom)) !important}
 }
 @media (orientation:landscape) and (min-width:900px) and (min-height:700px) and (max-height:899px){ #rtbMoves{width:min(calc(100vw / 1.3 - 236px),640px) !important} }
+
+/* 30 Nov: one font everywhere */
+body,button,input,select,textarea{font-family:"Fable",Georgia,serif !important}
 </style>
-<link rel="manifest" href="manifest.webmanifest?v=20261130-125258">
-<link rel="apple-touch-icon" href="icon-180.png?v=20261130-125258">
-<link rel="icon" type="image/png" href="icon-192.png?v=20261130-125258">
+<link rel="manifest" href="manifest.webmanifest?v=20261130-142249">
+<link rel="apple-touch-icon" href="icon-180.png?v=20261130-142249">
+<link rel="icon" type="image/png" href="icon-192.png?v=20261130-142249">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Fablemon">
 <meta name="theme-color" content="#1f2a1e">
-<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261130-125258').catch(() => {}));
+<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261130-142249').catch(() => {}));
   // a new version took over: on the title screen, load it now; mid-game, leave it for next time
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (typeof S === 'undefined' || !S) location.reload(); });
   // 26 Nov: fetch the rest of the art for offline play only after a minute in the game, so it doesn't slow the first start
@@ -2347,7 +2349,7 @@ class World extends Phaser.Scene {
     return true;
   }
   floatText(txt, x, y) {
-    const t = this.add.text(x, y, txt, { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '9px', color: '#fffbe8', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+    const t = this.add.text(x, y, txt, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#fffbe8', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     this.tweens.add({ targets: t, y: y - 14, alpha: 0, duration: 1100, delay: 250, onComplete: () => t.destroy() });
   }
   chips(x, y, col, n = 5) {
@@ -3185,7 +3187,7 @@ class Farm extends World {
     this.add.image((BIN.x + 1) * T, BIN.y * T + 15, 'objects', 'shipping_bin').setOrigin(.5, 1).setDepth(BIN.y * T + 15);
     drawGreenhouses(this);
     this.mailbox = this.add.image(MAILBOX.x * T + 8, MAILBOX.y * T + 15, 'mailbox').setOrigin(.5, 1).setDepth(MAILBOX.y * T + 15);
-    this.mailFlag = this.add.text(MAILBOX.x * T + 8, MAILBOX.y * T - 12, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+    this.mailFlag = this.add.text(MAILBOX.x * T + 8, MAILBOX.y * T - 12, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     this.tweens.add({ targets: this.mailFlag, y: '-=3', yoyo: true, repeat: -1, duration: 500 });
     if (S.mailRead && !S.starter) S.mailRead = false;
     this.mailFlag.setVisible(!S.mailRead);
@@ -4398,7 +4400,7 @@ class Town extends World {
       for (let r = 0; r < 4; r++) { const k = `${id}_${DIRS[r]}`; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('npc_' + id, { frames: [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: 6, repeat: -1 }); }
       const spr = this.add.sprite(0, 0, 'npc_' + id, 0).setOrigin(.5, 1);
       this.shadow(spr, 12, 5);
-      const mark = this.add.text(0, 0, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+      const mark = this.add.text(0, 0, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
       const n = { id, spr, mark, x: 0, y: 0, dir: 'down', path: [], moving: false, wait: 1 + Math.random() * 2, home: true, vill: !!VILL[id] };
       this.npcs.push(n);
     }
@@ -5759,7 +5761,7 @@ class Route extends World {
   async challenge(t, steps) {
     const p = this.p; this.paused = true; p.path = []; p.pending = null;
     PS.stand(this);
-    const mark = this.add.text(t.px, t.py - 20, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+    const mark = this.add.text(t.px, t.py - 20, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     Sound.play('encounter');
     await new Promise(r => this.time.delayedCall(650, r)); mark.destroy();
     const [dx, dy] = DV[t.dir];
@@ -6175,6 +6177,7 @@ async function initTitle() {
   // the menu shows at once; the game's pictures load behind it, and a button only waits for them if you're quicker
   // the menu's own pictures sit at the top of the page, so it is already on screen while the game downloads
   refreshTitle(); $('cloudNote').textContent = '';
+  if (document.fonts) { document.fonts.load('700 12px Fable'); document.fonts.load('500 12px Fable'); }   // (the in-world labels draw with it too)
   const art = (async () => {
     await loadIcons(); await loadMonPics(); await loadExtraIcons(); applyItemArt(); await loadTrainerPics(); await loadVillPics(); hdPortraits(); await hdItems();
     ['bBag', 'bCraft', 'bMenu'].forEach((id, i) => $(id).innerHTML = `<img src="${ICONS[['bag', 'craft', 'menu'][i]]}">`);
@@ -7052,7 +7055,7 @@ function festFireflies(f) {
       const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, 16); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`);
       g.fillStyle = gr; g.fillRect(q.x - 16, q.y - 16, 32, 32); g.fillStyle = `rgba(255,255,230,${a})`; g.fillRect(q.x - 2, q.y - 2, 4, 4);
     }
-    for (const p of pops) { p.a -= .04; g.fillStyle = `rgba(255,240,150,${Math.max(0, p.a)})`; g.font = 'bold 14px sans-serif'; g.fillText(p.gold ? '+3' : '+1', p.x - 8, p.y - (1 - p.a) * 20); }
+    for (const p of pops) { p.a -= .04; g.fillStyle = `rgba(255,240,150,${Math.max(0, p.a)})`; g.font = 'bold 14px Fable, Georgia, serif'; g.fillText(p.gold ? '+3' : '+1', p.x - 8, p.y - (1 - p.a) * 20); }
     pops = pops.filter(p => p.a > 0);
     if (left <= 0) {
       stop = 1; closeModal();
@@ -9265,7 +9268,7 @@ function orrinOutside(sc) {
   const place = () => { R.blocked[o.y * RW + o.x] = 1; ROUTE_SIGNS[o.x + ',' + o.y] = '__door:br_orrin'; };
   const lift = () => { R.blocked[o.y * RW + o.x] = 0; delete ROUTE_SIGNS[o.x + ',' + o.y]; };
   place();
-  if (!S.flags.whaleAsked) { const mark = sc.add.text(0, 0, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6); o.mark = mark; }
+  if (!S.flags.whaleAsked) { const mark = sc.add.text(0, 0, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6); o.mark = mark; }
   sc.time.addEvent({ delay: 1900, loop: true, callback: () => {
     if (sc.paused || o.talking || o.busy || o.gone || !spr.active) return;
     if (Math.random() < .35) return;
@@ -10168,7 +10171,7 @@ function millSetup(sc) {
   const fixed = millFixed();
   MILL_GEARS.forEach((gx, i) => {
     const spr = sc.add.image(gx * T + 8, MILL_GEAR_Y * T + 8, 'mill_cog').setDepth(MILL_GEAR_Y * T + 16).setAngle((fixed ? 0 : S.millGear[i]) * 90);
-    const lbl = sc.add.text(gx * T + 8, MILL_GEAR_Y * T + 22, String(i + 1), { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '7px', color: '#fff2c8', stroke: '#2a1a0e', strokeThickness: 2, resolution: 12 }).setOrigin(.5).setDepth(9e6 - 5);
+    const lbl = sc.add.text(gx * T + 8, MILL_GEAR_Y * T + 22, String(i + 1), { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '7px', color: '#fff2c8', stroke: '#2a1a0e', strokeThickness: 2, resolution: 12 }).setOrigin(.5).setDepth(9e6 - 5);
     sc.millObjs.push({ gear: 1, i, x: gx, y: MILL_GEAR_Y, spr, lbl });
   });
 }
@@ -11189,7 +11192,7 @@ function derbyRace(cup, mine, rivals, raceNo, o = {}) {
         if (q.o) { const f = OBJ(q.o.kind), hf = DERBY_IMG.objHD && (ASSET.hdWorld.objects.frames[q.o.kind] || {}).frame; if (hf) { g.imageSmoothingEnabled = true; g.drawImage(DERBY_IMG.objHD, hf.x, hf.y, hf.w, hf.h, q.o.x - f.w / 2, q.o.y + 4 - f.h, f.w, f.h); g.imageSmoothingEnabled = false; } else g.drawImage(ob, f.x, f.y, f.w, f.h, Math.round(q.o.x - f.w / 2), Math.round(q.o.y + 4 - f.h), f.w, f.h); continue; }
         if (q.g) { const G = q.g, row = DIRS.indexOf(GH.dir || 'up'), col = G.moving ? [1, 0, 3, 0][Math.floor(t * 8) % 4] : 0;
           g.globalAlpha = GH.live ? 1 : .5; g.imageSmoothingEnabled = GH.hd; g.drawImage(GH.img, col * GH.fw, row * GH.fh, GH.fw, GH.fh, Math.round(G.x - GH.dw / 2), Math.round(G.y + 2 - GH.dh), GH.dw, GH.dh); g.imageSmoothingEnabled = false; g.globalAlpha = 1;
-          g.font = 'bold 6px system-ui, sans-serif'; g.textAlign = 'center'; const ly = Math.round(G.y - GH.dh - 1); const tag = (GH.live ? '' : '👻 ') + GH.who; g.fillStyle = '#2a1e1a'; g.fillText(tag, G.x + .5, ly + .5); g.fillStyle = GH.live ? '#fff3a0' : '#cfe8ff'; g.fillText(tag, G.x, ly); continue; }
+          g.font = 'bold 6px Fable, Georgia, serif'; g.textAlign = 'center'; const ly = Math.round(G.y - GH.dh - 1); const tag = (GH.live ? '' : '👻 ') + GH.who; g.fillStyle = '#2a1e1a'; g.fillText(tag, G.x + .5, ly + .5); g.fillStyle = GH.live ? '#fff3a0' : '#cfe8ff'; g.fillText(tag, G.x, ly); continue; }
         const r = q.r, row = DIRS.indexOf(r.dir), moving = Math.hypot(r.vx, r.vy) > 8, col = moving ? [1, 0, 3, 0][Math.floor(r.anim) % 4] : 0;
         g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(r.x, r.y + 1, r.dw * .28, 3, 0, 0, 7); g.fill();
         if (r.dash > 0 || r.boost > 0) { g.fillStyle = r.boost > 0 ? 'rgba(255,210,80,.5)' : 'rgba(255,255,255,.45)'; for (let k = 1; k <= 3; k++) g.fillRect(Math.round(r.x - r.vx * .02 * k) - 1, Math.round(r.y - r.vy * .02 * k) - 2, 2, 2); }
@@ -11197,7 +11200,7 @@ function derbyRace(cup, mine, rivals, raceNo, o = {}) {
         g.imageSmoothingEnabled = r.hd; g.drawImage(r.img, col * r.fw, row * r.fh, r.fw, r.fh, Math.round(r.x - r.dw / 2), Math.round(r.y + 2 - r.dh), r.dw, r.dh); g.imageSmoothingEnabled = false;
         g.globalAlpha = 1;
         // name tags
-        g.font = 'bold 6px system-ui, sans-serif'; g.textAlign = 'center';
+        g.font = 'bold 6px Fable, Georgia, serif'; g.textAlign = 'center';
         const label = r.you ? '▼' : r.who, ly = Math.round(r.y - r.dh - 1);
         g.fillStyle = '#2a1e1a'; g.fillText(label, r.x + .5, ly + .5); g.fillStyle = r.you ? '#ffe35a' : '#fbf3d9'; g.fillText(label, r.x, ly);
       }
@@ -13466,7 +13469,7 @@ House.prototype.petNap = function (pet) {
       const cx = (f.x + F.w / 2) * T, cy = F.flat ? (f.y + F.h / 2) * T + 6 : (f.y + F.h) * T - (id === 'f_cattree' ? 12 : 3);
       this.tweens.add({ targets: pet.spr, x: cx, y: cy, duration: 320, ease: 'Quad.out', onUpdate: () => this.petDepth(pet), onComplete: () => {
         pet.moving = false; pet.spr.setFrame(0); this.petDepth(pet); pet.until = this.time.now + 9000 + Math.random() * 12000;
-        pet.zz = this.add.text(pet.spr.x + 2, pet.spr.y - pet.spr.displayHeight - 2, 'z', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '8px', color: '#ffffff', stroke: '#2a1e1a', strokeThickness: 2 }).setDepth(9e6 - 6).setResolution(4);
+        pet.zz = this.add.text(pet.spr.x + 2, pet.spr.y - pet.spr.displayHeight - 2, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '8px', color: '#ffffff', stroke: '#2a1e1a', strokeThickness: 2 }).setDepth(9e6 - 6).setResolution(4);
         this.tweens.add({ targets: pet.zz, y: '-=5', alpha: .2, yoyo: true, repeat: -1, duration: 1200 });
       } });
     };
@@ -13503,7 +13506,7 @@ House.prototype.petPet = function (pet) {
   if (first) { me.petted = S.day; me.love = Math.min(10, (me.love || 0) + 1); }
   Sound.play(P.sound === 'woof' || P.sound === 'purr' ? 'pop' : P.sound);
   for (let i = 0; i < (first ? 3 : 1); i++) {
-    const h = this.add.text(pet.spr.x + (i - 1) * 5, pet.spr.y - pet.spr.displayHeight, '♥', { fontFamily: 'system-ui', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
+    const h = this.add.text(pet.spr.x + (i - 1) * 5, pet.spr.y - pet.spr.displayHeight, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
     this.tweens.add({ targets: h, y: h.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => h.destroy() });
   }
   const moods = { terrier: ['wags his whole body', 'rolls over for a belly rub', 'licks your hand'], 'tuxedo cat': ['purrs like a little engine', 'headbutts your hand', 'blinks at you slowly'], 'lop rabbit': ['nose-twitches happily', 'flops onto its side', 'nudges your fingers'],
@@ -13663,7 +13666,7 @@ hdItems = async function () {
 function lvLove(a, n) { a.love = Math.max(0, Math.min(1000, (a.love || 0) + n)); }
 function lvHeartsFx(sc, spr, n = 3) {
   for (let i = 0; i < n; i++) {
-    const h = sc.add.text(spr.x + (i - 1) * 5, spr.y - spr.displayHeight * .8, '♥', { fontFamily: 'system-ui', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
+    const h = sc.add.text(spr.x + (i - 1) * 5, spr.y - spr.displayHeight * .8, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '9px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9e6 - 6).setResolution(4);
     sc.tweens.add({ targets: h, y: h.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => h.destroy() });
   }
 }
@@ -14978,7 +14981,7 @@ async function csFlood(sc) {
     }
     if (t && t.spr) {
       await csPan(sc, t.spr.x, t.spr.y - 16, 700);
-      const mark = sc.add.text(t.spr.x, t.spr.y - 34, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5).setDepth(9e6);
+      const mark = sc.add.text(t.spr.x, t.spr.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5).setDepth(9e6);
       sc.tweens.add({ targets: t.spr, y: t.spr.y - 5, yoyo: true, repeat: 1, duration: 140 }); Sound.play('encounter');
       await csWait(800); mark.destroy();
     }
@@ -16475,7 +16478,7 @@ Object.assign(Route.prototype, {
     else { r.dir = DIRS[Math.floor(Math.random() * 4)]; r.spr.setFrame(DIRS.indexOf(r.dir) * 4); }
   },
   roamBang(r) {
-    const t = this.add.text(r.spr.x, r.spr.y - r.spr.displayHeight - 2, '!', { fontFamily: 'monospace', fontSize: '12px', color: '#fff', stroke: '#b03020', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e6 - 20);
+    const t = this.add.text(r.spr.x, r.spr.y - r.spr.displayHeight - 2, '!', { fontFamily: 'Fable, Georgia, serif', fontSize: '12px', color: '#fff', stroke: '#b03020', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e6 - 20);
     this.tweens.add({ targets: t, y: t.y - 6, alpha: 0, delay: 500, duration: 400, onComplete: () => t.destroy() }); Sound.play('pop');
   },
   roamEngage(r) {
@@ -17040,7 +17043,7 @@ body.rtb-on #hud,body.rtb-on #hotbar,body.rtb-on #joy,body.rtb-on #actBtn,body.r
   function floatTxt(f, t, col, size = 12) {
     const sc = st && st.sc; if (!sc || !f || !f.spr || !f.spr.active) return;
     const x = f.x + (Math.random() - .5) * 8, y = f.y - f.spr.displayHeight - 2;
-    const tx = sc.add.text(x, y, t, { fontFamily: 'monospace', fontSize: size + 'px', fontStyle: 'bold', color: col, stroke: '#000', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e5 + 5).setResolution(3);
+    const tx = sc.add.text(x, y, t, { fontFamily: 'Fable, Georgia, serif', fontSize: size + 'px', fontStyle: 'bold', color: col, stroke: '#000', strokeThickness: 3 }).setOrigin(.5, 1).setDepth(9e5 + 5).setResolution(3);
     tx.setScale(.4); sc.tweens.add({ targets: tx, scale: size >= 15 ? 1.35 : 1.1, duration: 110, ease: 'Back.out', onComplete: () => sc.tweens.add({ targets: tx, scale: 1, duration: 90 }) });
     sc.tweens.add({ targets: tx, y: y - 16, alpha: 0, delay: 380, duration: 520, onComplete: () => tx.destroy() });
   }
@@ -20435,7 +20438,7 @@ class LinkHallScene extends World {
   onResize() { this.hallZoom(); renderHotbar(); }
   // the scoreboard's four slates
   board() {
-    const L = lk(), g = S.gauntlet || {}, sty = { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '6px', color: '#f4ecd0', align: 'center', resolution: 12, lineSpacing: -1 };
+    const L = lk(), g = S.gauntlet || {}, sty = { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '6px', color: '#f4ecd0', align: 'center', resolution: 12, lineSpacing: -1 };
     const cells = [['BATTLES', `${L.wins} won`], ['LOST', `${L.losses}`], ['GAUNTLET', g.best ? `${g.best} / 8` : '—'], ['FASTEST', g.fastest ? gauntTime(g.fastest) : '—']];
     (this.slates || []).forEach(t => t.destroy());
     this.slates = cells.map(([a, b], i) => this.add.text([191, 234, 277, 321][i], 102, `${a}\n${b}`, sty).setOrigin(.5).setDepth(5));
@@ -22331,7 +22334,7 @@ async function linkRoomHost() {
       if (!LINK_PANEL) return LinkNet.cancelRoom();
       handoff = true; const nice = code.slice(0, 3) + ' ' + code.slice(3);
       openModal('Host a room', `<p>Tell your friend this code. They tap <b>Play with a friend → Join with a code</b>.</p>
-        <div style="text-align:center;font:900 40px/1.2 ui-monospace,monospace;letter-spacing:4px;color:#3a2a14;background:#fffaea;border:3px solid #5a3a1e;border-radius:12px;padding:10px 4px;margin:6px 0;user-select:all">${nice}</div>
+        <div style="text-align:center;font:900 40px/1.2 Fable,Georgia,serif;letter-spacing:4px;color:#3a2a14;background:#fffaea;border:3px solid #5a3a1e;border-radius:12px;padding:10px 4px;margin:6px 0;user-select:all">${nice}</div>
         <p style="text-align:center;font-size:13px">⏳ Waiting for your friend… keep this open.</p>
         <div class="row">${navigator.share ? '<button class="btn" data-a="share">Share code</button>' : ''}<button class="btn" data-a="x">Cancel</button></div>`,
         a => { if (a === 'share') return navigator.share({ text: `Join my Fablemon room: ${code}` }).catch(() => { }); closeModal(); },
@@ -22343,7 +22346,7 @@ async function linkRoomHost() {
 function linkRoomJoin() {
   LINK_PANEL = true;
   openModal('Join with a code', `<p>Type the code from your friend's screen.</p>
-    <input data-a="code" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC 123" style="width:100%;box-sizing:border-box;text-align:center;font:900 32px ui-monospace,monospace;letter-spacing:4px;text-transform:uppercase;padding:8px;border:3px solid #5a3a1e;border-radius:12px">
+    <input data-a="code" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC 123" style="width:100%;box-sizing:border-box;text-align:center;font:900 32px var(--pix);letter-spacing:4px;text-transform:uppercase;padding:8px;border:3px solid #5a3a1e;border-radius:12px">
     <p id="lkMsg" style="font-size:13px;margin:4px 0;min-height:1.2em"></p>
     <div class="row"><button class="btn" data-a="back">Back</button><button class="btn gold" data-a="go">Join</button></div>`, async a => {
     if (a === 'back') { LINK_PANEL = false; return linkConnect(); }
@@ -22506,7 +22509,7 @@ function friendTexture(sc, look, done) {
         for (let r = 0; r < 4; r++) { const k = key + '_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers(key, { frames: cols >= 6 ? Array.from({ length: cols }, (_, i) => r * cols + i) : [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: cols >= 6 ? 12 : 7, repeat: -1 }); }
         this.friendKey = key; this.friend = this.add.sprite(P.x, P.y, key, 0).setOrigin(.5, 1);
         this.friendSh = this.add.ellipse(P.x, P.y - 1, 14, 6, 0x1a1206, .3).setDepth(1);
-        this.friendTag = this.add.text(P.x, P.y - 34, P.n, { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '7px', color: '#fffaea', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+        this.friendTag = this.add.text(P.x, P.y - 34, P.n, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '7px', color: '#fffaea', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
         this.fx = P.x; this.fy = P.y;
       });
       return;
@@ -22981,7 +22984,7 @@ function lazyFree(sc) {
 // a slow area load shows a "Loading…" note instead of a silent black screen, and a stuck download gives up after 20 s
 function lazyNote(show) {
   let d = document.getElementById('fmLoadNote');
-  if (!d) { d = document.createElement('div'); d.id = 'fmLoadNote'; d.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:99;padding:8px 16px;border-radius:12px;background:rgba(30,22,12,.82);color:#fff6dc;font:700 15px system-ui,sans-serif;pointer-events:none;display:none'; d.textContent = 'Loading…'; document.body.appendChild(d); }
+  if (!d) { d = document.createElement('div'); d.id = 'fmLoadNote'; d.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:99;padding:8px 16px;border-radius:12px;background:rgba(30,22,12,.82);color:#fff6dc;font:700 15px Fable,Georgia,serif;pointer-events:none;display:none'; d.textContent = 'Loading…'; document.body.appendChild(d); }
   d.style.display = show ? 'block' : 'none';
 }
 const _lazyWP = World.prototype.preload;
@@ -23299,7 +23302,7 @@ function bicon(n, cls) {
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
 // the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
-{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-1252</div>'); } } catch (e) {} return r; }; }
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-1422</div>'); } } catch (e) {} return r; }; }
 
 /* ===== The farmer's states (29 Nov 2026)
    One place owns the farmer's look: which animation plays, which way they face, and whether they can be seen.

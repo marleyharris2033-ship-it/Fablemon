@@ -108,7 +108,7 @@ function orrinOutside(sc) {
   const place = () => { R.blocked[o.y * RW + o.x] = 1; ROUTE_SIGNS[o.x + ',' + o.y] = '__door:br_orrin'; };
   const lift = () => { R.blocked[o.y * RW + o.x] = 0; delete ROUTE_SIGNS[o.x + ',' + o.y]; };
   place();
-  if (!S.flags.whaleAsked) { const mark = sc.add.text(0, 0, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6); o.mark = mark; }
+  if (!S.flags.whaleAsked) { const mark = sc.add.text(0, 0, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6); o.mark = mark; }
   sc.time.addEvent({ delay: 1900, loop: true, callback: () => {
     if (sc.paused || o.talking || o.busy || o.gone || !spr.active) return;
     if (Math.random() < .35) return;

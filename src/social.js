@@ -302,7 +302,7 @@ function festFireflies(f) {
       const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, 16); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`);
       g.fillStyle = gr; g.fillRect(q.x - 16, q.y - 16, 32, 32); g.fillStyle = `rgba(255,255,230,${a})`; g.fillRect(q.x - 2, q.y - 2, 4, 4);
     }
-    for (const p of pops) { p.a -= .04; g.fillStyle = `rgba(255,240,150,${Math.max(0, p.a)})`; g.font = 'bold 14px sans-serif'; g.fillText(p.gold ? '+3' : '+1', p.x - 8, p.y - (1 - p.a) * 20); }
+    for (const p of pops) { p.a -= .04; g.fillStyle = `rgba(255,240,150,${Math.max(0, p.a)})`; g.font = 'bold 14px Fable, Georgia, serif'; g.fillText(p.gold ? '+3' : '+1', p.x - 8, p.y - (1 - p.a) * 20); }
     pops = pops.filter(p => p.a > 0);
     if (left <= 0) {
       stop = 1; closeModal();

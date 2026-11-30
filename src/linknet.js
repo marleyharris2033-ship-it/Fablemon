@@ -281,7 +281,7 @@ async function linkRoomHost() {
       if (!LINK_PANEL) return LinkNet.cancelRoom();
       handoff = true; const nice = code.slice(0, 3) + ' ' + code.slice(3);
       openModal('Host a room', `<p>Tell your friend this code. They tap <b>Play with a friend → Join with a code</b>.</p>
-        <div style="text-align:center;font:900 40px/1.2 ui-monospace,monospace;letter-spacing:4px;color:#3a2a14;background:#fffaea;border:3px solid #5a3a1e;border-radius:12px;padding:10px 4px;margin:6px 0;user-select:all">${nice}</div>
+        <div style="text-align:center;font:900 40px/1.2 Fable,Georgia,serif;letter-spacing:4px;color:#3a2a14;background:#fffaea;border:3px solid #5a3a1e;border-radius:12px;padding:10px 4px;margin:6px 0;user-select:all">${nice}</div>
         <p style="text-align:center;font-size:13px">⏳ Waiting for your friend… keep this open.</p>
         <div class="row">${navigator.share ? '<button class="btn" data-a="share">Share code</button>' : ''}<button class="btn" data-a="x">Cancel</button></div>`,
         a => { if (a === 'share') return navigator.share({ text: `Join my Fablemon room: ${code}` }).catch(() => { }); closeModal(); },
@@ -293,7 +293,7 @@ async function linkRoomHost() {
 function linkRoomJoin() {
   LINK_PANEL = true;
   openModal('Join with a code', `<p>Type the code from your friend's screen.</p>
-    <input data-a="code" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC 123" style="width:100%;box-sizing:border-box;text-align:center;font:900 32px ui-monospace,monospace;letter-spacing:4px;text-transform:uppercase;padding:8px;border:3px solid #5a3a1e;border-radius:12px">
+    <input data-a="code" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC 123" style="width:100%;box-sizing:border-box;text-align:center;font:900 32px var(--pix);letter-spacing:4px;text-transform:uppercase;padding:8px;border:3px solid #5a3a1e;border-radius:12px">
     <p id="lkMsg" style="font-size:13px;margin:4px 0;min-height:1.2em"></p>
     <div class="row"><button class="btn" data-a="back">Back</button><button class="btn gold" data-a="go">Join</button></div>`, async a => {
     if (a === 'back') { LINK_PANEL = false; return linkConnect(); }
@@ -456,7 +456,7 @@ function friendTexture(sc, look, done) {
         for (let r = 0; r < 4; r++) { const k = key + '_' + DIRS[r]; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers(key, { frames: cols >= 6 ? Array.from({ length: cols }, (_, i) => r * cols + i) : [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: cols >= 6 ? 12 : 7, repeat: -1 }); }
         this.friendKey = key; this.friend = this.add.sprite(P.x, P.y, key, 0).setOrigin(.5, 1);
         this.friendSh = this.add.ellipse(P.x, P.y - 1, 14, 6, 0x1a1206, .3).setDepth(1);
-        this.friendTag = this.add.text(P.x, P.y - 34, P.n, { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '7px', color: '#fffaea', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+        this.friendTag = this.add.text(P.x, P.y - 34, P.n, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '7px', color: '#fffaea', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
         this.fx = P.x; this.fy = P.y;
       });
       return;

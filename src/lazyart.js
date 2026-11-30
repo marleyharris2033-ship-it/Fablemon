@@ -71,7 +71,7 @@ function lazyFree(sc) {
 // a slow area load shows a "Loading…" note instead of a silent black screen, and a stuck download gives up after 20 s
 function lazyNote(show) {
   let d = document.getElementById('fmLoadNote');
-  if (!d) { d = document.createElement('div'); d.id = 'fmLoadNote'; d.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:99;padding:8px 16px;border-radius:12px;background:rgba(30,22,12,.82);color:#fff6dc;font:700 15px system-ui,sans-serif;pointer-events:none;display:none'; d.textContent = 'Loading…'; document.body.appendChild(d); }
+  if (!d) { d = document.createElement('div'); d.id = 'fmLoadNote'; d.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:99;padding:8px 16px;border-radius:12px;background:rgba(30,22,12,.82);color:#fff6dc;font:700 15px Fable,Georgia,serif;pointer-events:none;display:none'; d.textContent = 'Loading…'; document.body.appendChild(d); }
   d.style.display = show ? 'block' : 'none';
 }
 const _lazyWP = World.prototype.preload;

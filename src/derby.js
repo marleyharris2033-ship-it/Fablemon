@@ -543,7 +543,7 @@ function derbyRace(cup, mine, rivals, raceNo, o = {}) {
         if (q.o) { const f = OBJ(q.o.kind), hf = DERBY_IMG.objHD && (ASSET.hdWorld.objects.frames[q.o.kind] || {}).frame; if (hf) { g.imageSmoothingEnabled = true; g.drawImage(DERBY_IMG.objHD, hf.x, hf.y, hf.w, hf.h, q.o.x - f.w / 2, q.o.y + 4 - f.h, f.w, f.h); g.imageSmoothingEnabled = false; } else g.drawImage(ob, f.x, f.y, f.w, f.h, Math.round(q.o.x - f.w / 2), Math.round(q.o.y + 4 - f.h), f.w, f.h); continue; }
         if (q.g) { const G = q.g, row = DIRS.indexOf(GH.dir || 'up'), col = G.moving ? [1, 0, 3, 0][Math.floor(t * 8) % 4] : 0;
           g.globalAlpha = GH.live ? 1 : .5; g.imageSmoothingEnabled = GH.hd; g.drawImage(GH.img, col * GH.fw, row * GH.fh, GH.fw, GH.fh, Math.round(G.x - GH.dw / 2), Math.round(G.y + 2 - GH.dh), GH.dw, GH.dh); g.imageSmoothingEnabled = false; g.globalAlpha = 1;
-          g.font = 'bold 6px system-ui, sans-serif'; g.textAlign = 'center'; const ly = Math.round(G.y - GH.dh - 1); const tag = (GH.live ? '' : '👻 ') + GH.who; g.fillStyle = '#2a1e1a'; g.fillText(tag, G.x + .5, ly + .5); g.fillStyle = GH.live ? '#fff3a0' : '#cfe8ff'; g.fillText(tag, G.x, ly); continue; }
+          g.font = 'bold 6px Fable, Georgia, serif'; g.textAlign = 'center'; const ly = Math.round(G.y - GH.dh - 1); const tag = (GH.live ? '' : '👻 ') + GH.who; g.fillStyle = '#2a1e1a'; g.fillText(tag, G.x + .5, ly + .5); g.fillStyle = GH.live ? '#fff3a0' : '#cfe8ff'; g.fillText(tag, G.x, ly); continue; }
         const r = q.r, row = DIRS.indexOf(r.dir), moving = Math.hypot(r.vx, r.vy) > 8, col = moving ? [1, 0, 3, 0][Math.floor(r.anim) % 4] : 0;
         g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(r.x, r.y + 1, r.dw * .28, 3, 0, 0, 7); g.fill();
         if (r.dash > 0 || r.boost > 0) { g.fillStyle = r.boost > 0 ? 'rgba(255,210,80,.5)' : 'rgba(255,255,255,.45)'; for (let k = 1; k <= 3; k++) g.fillRect(Math.round(r.x - r.vx * .02 * k) - 1, Math.round(r.y - r.vy * .02 * k) - 2, 2, 2); }
@@ -551,7 +551,7 @@ function derbyRace(cup, mine, rivals, raceNo, o = {}) {
         g.imageSmoothingEnabled = r.hd; g.drawImage(r.img, col * r.fw, row * r.fh, r.fw, r.fh, Math.round(r.x - r.dw / 2), Math.round(r.y + 2 - r.dh), r.dw, r.dh); g.imageSmoothingEnabled = false;
         g.globalAlpha = 1;
         // name tags
-        g.font = 'bold 6px system-ui, sans-serif'; g.textAlign = 'center';
+        g.font = 'bold 6px Fable, Georgia, serif'; g.textAlign = 'center';
         const label = r.you ? '▼' : r.who, ly = Math.round(r.y - r.dh - 1);
         g.fillStyle = '#2a1e1a'; g.fillText(label, r.x + .5, ly + .5); g.fillStyle = r.you ? '#ffe35a' : '#fbf3d9'; g.fillText(label, r.x, ly);
       }

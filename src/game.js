@@ -1494,7 +1494,7 @@ class World extends Phaser.Scene {
     return true;
   }
   floatText(txt, x, y) {
-    const t = this.add.text(x, y, txt, { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '9px', color: '#fffbe8', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+    const t = this.add.text(x, y, txt, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#fffbe8', stroke: '#2a1e1a', strokeThickness: 2, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     this.tweens.add({ targets: t, y: y - 14, alpha: 0, duration: 1100, delay: 250, onComplete: () => t.destroy() });
   }
   chips(x, y, col, n = 5) {
@@ -2332,7 +2332,7 @@ class Farm extends World {
     this.add.image((BIN.x + 1) * T, BIN.y * T + 15, 'objects', 'shipping_bin').setOrigin(.5, 1).setDepth(BIN.y * T + 15);
     drawGreenhouses(this);
     this.mailbox = this.add.image(MAILBOX.x * T + 8, MAILBOX.y * T + 15, 'mailbox').setOrigin(.5, 1).setDepth(MAILBOX.y * T + 15);
-    this.mailFlag = this.add.text(MAILBOX.x * T + 8, MAILBOX.y * T - 12, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+    this.mailFlag = this.add.text(MAILBOX.x * T + 8, MAILBOX.y * T - 12, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     this.tweens.add({ targets: this.mailFlag, y: '-=3', yoyo: true, repeat: -1, duration: 500 });
     if (S.mailRead && !S.starter) S.mailRead = false;
     this.mailFlag.setVisible(!S.mailRead);
@@ -3545,7 +3545,7 @@ class Town extends World {
       for (let r = 0; r < 4; r++) { const k = `${id}_${DIRS[r]}`; if (!this.anims.exists(k)) this.anims.create({ key: k, frames: this.anims.generateFrameNumbers('npc_' + id, { frames: [r * 4 + 1, r * 4, r * 4 + 3, r * 4] }), frameRate: 6, repeat: -1 }); }
       const spr = this.add.sprite(0, 0, 'npc_' + id, 0).setOrigin(.5, 1);
       this.shadow(spr, 12, 5);
-      const mark = this.add.text(0, 0, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+      const mark = this.add.text(0, 0, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
       const n = { id, spr, mark, x: 0, y: 0, dir: 'down', path: [], moving: false, wait: 1 + Math.random() * 2, home: true, vill: !!VILL[id] };
       this.npcs.push(n);
     }
@@ -4906,7 +4906,7 @@ class Route extends World {
   async challenge(t, steps) {
     const p = this.p; this.paused = true; p.path = []; p.pending = null;
     PS.stand(this);
-    const mark = this.add.text(t.px, t.py - 20, '!', { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
+    const mark = this.add.text(t.px, t.py - 20, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '15px', color: '#ffe35a', stroke: '#2a1e1a', strokeThickness: 3, resolution: 12 }).setOrigin(.5, 1).setDepth(9e6);
     Sound.play('encounter');
     await new Promise(r => this.time.delayedCall(650, r)); mark.destroy();
     const [dx, dy] = DV[t.dir];
@@ -5322,6 +5322,7 @@ async function initTitle() {
   // the menu shows at once; the game's pictures load behind it, and a button only waits for them if you're quicker
   // the menu's own pictures sit at the top of the page, so it is already on screen while the game downloads
   refreshTitle(); $('cloudNote').textContent = '';
+  if (document.fonts) { document.fonts.load('700 12px Fable'); document.fonts.load('500 12px Fable'); }   // (the in-world labels draw with it too)
   const art = (async () => {
     await loadIcons(); await loadMonPics(); await loadExtraIcons(); applyItemArt(); await loadTrainerPics(); await loadVillPics(); hdPortraits(); await hdItems();
     ['bBag', 'bCraft', 'bMenu'].forEach((id, i) => $(id).innerHTML = `<img src="${ICONS[['bag', 'craft', 'menu'][i]]}">`);

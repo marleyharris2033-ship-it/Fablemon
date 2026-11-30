@@ -203,7 +203,7 @@ function millSetup(sc) {
   const fixed = millFixed();
   MILL_GEARS.forEach((gx, i) => {
     const spr = sc.add.image(gx * T + 8, MILL_GEAR_Y * T + 8, 'mill_cog').setDepth(MILL_GEAR_Y * T + 16).setAngle((fixed ? 0 : S.millGear[i]) * 90);
-    const lbl = sc.add.text(gx * T + 8, MILL_GEAR_Y * T + 22, String(i + 1), { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '7px', color: '#fff2c8', stroke: '#2a1a0e', strokeThickness: 2, resolution: 12 }).setOrigin(.5).setDepth(9e6 - 5);
+    const lbl = sc.add.text(gx * T + 8, MILL_GEAR_Y * T + 22, String(i + 1), { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '7px', color: '#fff2c8', stroke: '#2a1a0e', strokeThickness: 2, resolution: 12 }).setOrigin(.5).setDepth(9e6 - 5);
     sc.millObjs.push({ gear: 1, i, x: gx, y: MILL_GEAR_Y, spr, lbl });
   });
 }

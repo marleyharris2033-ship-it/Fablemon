@@ -137,7 +137,7 @@ class LinkHallScene extends World {
   onResize() { this.hallZoom(); renderHotbar(); }
   // the scoreboard's four slates
   board() {
-    const L = lk(), g = S.gauntlet || {}, sty = { fontFamily: 'ui-rounded, Nunito, system-ui, sans-serif', fontStyle: 'bold', fontSize: '6px', color: '#f4ecd0', align: 'center', resolution: 12, lineSpacing: -1 };
+    const L = lk(), g = S.gauntlet || {}, sty = { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '6px', color: '#f4ecd0', align: 'center', resolution: 12, lineSpacing: -1 };
     const cells = [['BATTLES', `${L.wins} won`], ['LOST', `${L.losses}`], ['GAUNTLET', g.best ? `${g.best} / 8` : '—'], ['FASTEST', g.fastest ? gauntTime(g.fastest) : '—']];
     (this.slates || []).forEach(t => t.destroy());
     this.slates = cells.map(([a, b], i) => this.add.text([191, 234, 277, 321][i], 102, `${a}\n${b}`, sty).setOrigin(.5).setDepth(5));
