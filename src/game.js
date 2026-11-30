@@ -2103,7 +2103,7 @@ function openQuests() {
 setInterval(() => { try { checkQuests(); } catch (e) { } }, 1000);
 
 /* ------------------------------------------------------------ farm jobs
-   Fablemon at the ranch can be given a 9x9 work area on the farm (12x12 when fully evolved). They work in
+   Fablemon at the ranch can be given a work area on the farm: 7x7 for first forms, 9x9 second, 12x12 third. They work in
    real time; fully evolved Fablemon work four times faster than first-stage ones. */
 const MON_STAGE = { brookstride: 2, rampartoad: 2.5, pyrebrash: 2.5, briamble: 2, kilnook: 2, weirlet: 2, fleecebolt: 2, whirlwyn: 2, cloverguard: 2, flintburrow: 2, staticwing: 2, duskcloak: 2, hedgerholt: 3, hearthrusk: 3, merewheel: 3 };
 const JOBS = {
@@ -2116,9 +2116,11 @@ const JOBS = {
   Spark: { name: 'Charger', desc: 'Charges compost bins and beehives in its area so they finish a day sooner. (It will power machines later.)' },
   Shade: { name: 'Night Forager', desc: 'Works after 7pm, finding Hearthberries and the odd Root Charm in its area.' },
 };
-const JOB_R = 4;   // 30 Nov: 9x9 work areas (was 7x7); fully evolved Fablemon get 12x12 (one more tile to the right and below)
-const jobBig = m => !!(m && SPECIES[m.sp] && !SPECIES[m.sp].evo);
-const jobArea = (j, m) => { m = m || S.mons.find(q => q.job === j); const b = jobBig(m); return [j.x - JOB_R - b, j.y - JOB_R - b, j.x + JOB_R + 2 * b, j.y + JOB_R + 2 * b]; };
+const JOB_R = 3;   // (the first-stage radius; hearth.js used this)
+// 30 Nov: the work area grows with the form: first forms 7x7, second forms 9x9, third forms 12x12 (one more tile right and below)
+const _evoDepth = {};
+const evoDepth = sp => { if (sp in _evoDepth) return _evoDepth[sp]; let d = 0, s = sp; for (let i = 0; i < 4; i++) { const prev = Object.keys(SPECIES).find(k => SPECIES[k].evo && SPECIES[k].evo[0] === s); if (!prev) break; d++; s = prev; } return (_evoDepth[sp] = d); };
+const jobArea = (j, m) => { m = m || S.mons.find(q => q.job === j); const d = m && SPECIES[m.sp] ? evoDepth(m.sp) : 0, [lo, hi] = [[3, 3], [4, 4], [5, 6]][Math.min(2, d)]; return [j.x - lo, j.y - lo, j.x + hi, j.y + hi]; };
 const monStage = m => MON_STAGE[m.sp] || 1;
 const jobOf = m => JOBS[SPECIES[m.sp].type];
 const workers = () => S.ranch === 2 ? S.mons.filter(m => m.loc === 'ranch' && m.out && m.job && jobOf(m)) : [];

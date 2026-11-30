@@ -211,6 +211,8 @@ def town():
     P = props()
     new.update(bench=P['bench'], planter=P['planter'], flowerbed=P['flowerbed'], hedge=P['hedge'], lamp=P['lamp'], stall=farm_objects()['farmstand'])
     new.update(batch1()[1])
+    h = fixed(B1 + '06_Homes.png', 4, 2)   # 30 Nov: the three village homes (repaired | broken) and Bramble's house
+    new.update(homeA=h[0][0], homeA_old=h[0][1], homeB=h[1][0], homeB_old=h[1][1], homeC=h[2][0], homeC_old=h[2][1], bramble_house=h[3][0])
     ims = {}
     for name, f in tj.items():
         r = f['frame']; w, h = r['w'], r['h']
