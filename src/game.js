@@ -2306,6 +2306,8 @@ class Farm extends World {
     const tex = this.textures.get('objects');
     // slices of the fence and gate art (the atlas may be the 3x one, so scale the offsets by its resolution)
     const fr = tex.get('fence_h'), k = (fr.source && fr.source.resolution) || 1; if (!tex.has('rail_h')) { const f = tex.add('rail_h', 0, fr.cutX + 7 * k, fr.cutY, 18 * k, fr.cutHeight); if (k > 1) hdShrinkFrame(f, k); }
+    // 30 Nov: the HD fence's vertical rails, cut from the middle of its side-on section (between the two posts)
+    const pv = tex.get('fence_post_v'); if (k > 1 && !tex.has('rail_vm')) { const f = tex.add('rail_vm', 0, pv.cutX, pv.cutY + 7 * k, pv.cutWidth, 6 * k); hdShrinkFrame(f, k); }
     const gr = tex.get('gate'); if (!tex.has('gate_mid')) { const f = tex.add('gate_mid', 0, gr.cutX + 8 * k, gr.cutY, 16 * k, gr.cutHeight); if (k > 1) hdShrinkFrame(f, k); }
     this.makeCanvasTextures();
 
@@ -2365,8 +2367,8 @@ class Farm extends World {
   }
   onResize() { this.applyZoom(); renderHotbar(); }
   makeCanvasTextures() {
-    if (this.textures.exists('mailbox')) return;
-    this.textures.addCanvas('mailbox', pixCanvas(12, 20, R => { R(5, 8, 2, 12, '#8f5f34'); R(5, 8, 1, 12, '#b07a45'); R(1, 2, 10, 7, '#3e7d3a'); R(1, 2, 10, 2, '#5aa64a'); R(2, 5, 8, 1, '#2f5f2c'); R(10, 1, 1, 4, '#d0443a'); }));
+    if (this.textures.exists('rail_v')) return;   // (the mailbox may already be the HD picture, hd.js)
+    if (!this.textures.exists('mailbox')) this.textures.addCanvas('mailbox', pixCanvas(12, 20, R => { R(5, 8, 2, 12, '#8f5f34'); R(5, 8, 1, 12, '#b07a45'); R(1, 2, 10, 7, '#3e7d3a'); R(1, 2, 10, 2, '#5aa64a'); R(2, 5, 8, 1, '#2f5f2c'); R(10, 1, 1, 4, '#d0443a'); }));
     this.textures.addCanvas('rail_v', pixCanvas(6, 16, R => { R(2, 0, 2, 16, '#a8703c'); R(2, 0, 1, 16, '#c99059'); }));
     this.textures.addCanvas('gate_v', pixCanvas(8, 22, R => { R(2, 0, 4, 22, '#b07a45'); R(2, 0, 1, 22, '#d39a5e'); R(1, 4, 6, 2, '#8f5f34'); R(1, 15, 6, 2, '#8f5f34'); R(3, 6, 2, 9, '#8f5f34'); }));
   }
@@ -2778,7 +2780,7 @@ class Farm extends World {
       }
     } else {
       if (Rr) add(this.add.image(cx, by, 'objects', 'rail_h').setOrigin(0, 1).setDepth(dep));
-      if (D) add(this.add.image(cx, by - 9, 'rail_v').setOrigin(.5, 0).setDepth(dep + .05));
+      if (D) add(this.textures.get('objects').has('rail_vm') ? this.add.image(cx, by - 9, 'objects', 'rail_vm').setOrigin(.5, 0).setDisplaySize(9, 17).setDepth(dep + .05) : this.add.image(cx, by - 9, 'rail_v').setOrigin(.5, 0).setDepth(dep + .05));
       add(this.add.image(cx, by, 'objects', 'fence_end').setOrigin(.5, 1).setDepth(dep + .1));
     }
     this.fenceSprites[k] = parts;

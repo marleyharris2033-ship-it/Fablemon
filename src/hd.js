@@ -36,6 +36,7 @@ function hdWorldLoad(loader, snow = {}) {
   for (const [key, n] of Object.entries(HDW_ATLAS)) if (HDW[n]) loader.image(key + '__hd', snow[n + 'HD'] || HDW[n].img);   // winter: snow-capped copies (social.js)
   for (const n of HDW_SHEET) if (HDW[n]) loader.image(n + '__hd', HDW[n].img);
   // Verdance props (verdance.js): a 3x atlas with no small twin, shrunk to size once loaded
+  if (HDW.mailbox) loader.image('mailbox', HDW.mailbox.img);   // 30 Nov: the farm mailbox at 3x (shrunk to size in hdWorldSwap)
   if (HDW.vd) loader.atlas('vd', HDW.vd.img, { frames: Object.fromEntries(Object.entries(HDW.vd.frames).map(([k, f]) => [k, { frame: f }])) });
 }
 function hdFrame(T, name, x, y, w, h, small) {
@@ -45,6 +46,7 @@ function hdFrame(T, name, x, y, w, h, small) {
   if (f.data) { f.data.sourceSize.w = small.width; f.data.sourceSize.h = small.height; f.data.spriteSourceSize.w = small.width; f.data.spriteSourceSize.h = small.height; }
 }
 function hdWorldSwap(sc) {
+  if (HDW.mailbox && sc.textures.exists('mailbox') && sc.textures.get('mailbox').source[0].resolution !== 3) { hdShrinkTexture(sc.textures.get('mailbox'), 3); sc.textures.get('mailbox').setFilter(Phaser.Textures.FilterMode.LINEAR); }
   const tm = sc.textures, swap = (key, build) => {
     const hk = key + '__hd'; if (!tm.exists(key) || !tm.exists(hk)) return;
     const old = tm.get(key), img = tm.get(hk).getSourceImage(); tm.remove(hk);

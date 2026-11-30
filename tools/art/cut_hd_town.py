@@ -75,9 +75,47 @@ def decor():
                     flat(cells(A + 'decor.png', 2, 4))))
 
 
+B1 = 'art_incoming/batch1/'   # 30 Nov: the farm, crops and town pieces (the art audit's batch 1)
+
+
+def fixed(path, rows, cols):
+    """a sheet drawn on a regular grid: each cell takes the shapes whose middle falls inside it (so two-part pieces
+    like an open gate stay whole, and a big neighbour poking into the cell, like the cottage beside a tree, is left out)"""
+    a, m = C.load(path); Hh, W = m.shape
+    lab, n = ndimage.label(ndimage.binary_dilation(m, iterations=3))
+    cy, cx = np.array(ndimage.center_of_mass(m, lab, range(1, n + 1))).T if n else ([], [])
+    size = ndimage.sum(m, lab, range(1, n + 1))
+    out = []
+    for r in range(rows):
+        row = []
+        for c in range(cols):
+            ids = [i + 1 for i in range(n) if size[i] > 40 and r * Hh // rows <= cy[i] < (r + 1) * Hh // rows and c * W // cols <= cx[i] < (c + 1) * W // cols]
+            if not ids: row.append(None); continue
+            g = np.isin(lab, ids) & m; ys, xs = np.where(g); sl = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
+            row.append(dict(rgb=a[sl], mask=g[sl]))
+        out.append(row)
+    return out
+
+
+def batch1():
+    """the five batch-1 sheets: farm objects, fences, two crop sheets (rows: crops; columns: 4 growth stages + the harvest), town pieces"""
+    fo = flat(fixed(B1 + '01_Farm_Objects.png', 3, 4)); fe = fixed(B1 + '02_Fences.png', 3, 4)
+    obj = dict(zip(['cottage', 'tree_pine', 'tree_oak', 'tree_apple', 'stump', 'rock_large', 'rock_flat', 'tall_grass', 'bush_wide', 'signpost', 'shipping_bin', 'mailbox'], fo))
+    obj.update(fence_end=fe[0][0], fence_h=fe[0][1], fence_post_v=fe[0][2], fence_corner_a=fe[1][0], fence_corner_b=fe[1][1], fence_corner_c=fe[1][2], fence_corner_d=fe[1][3], gate=fe[2][0])
+    for f, crops in [('03_Turnip_Carrot_Potato.png', ['turnip', 'carrot', 'potato']), ('04_Tomato_Corn_Pumpkin.png', ['tomato', 'corn', 'pumpkin'])]:
+        g = fixed(B1 + f, 3, 5)
+        for r, c in enumerate(crops):
+            for st in range(4): obj[f'{c}_stage{st + 1}'] = g[r][st]
+            obj[f'{c}_item'] = g[r][4]
+    tp = flat(fixed(B1 + '05_Town_Pieces.png', 3, 4))
+    town = dict(zip(['fountain_dry', 'fountain', 'bridge', 'board', 'wall_h', 'wall_v', 'wall_end', 'wall_corner', 'steps'], tp))
+    return obj, town
+
+
 def objects():
-    P = props()
-    atlas_hd('objects', {'lantern_post': P['lantern'], 'barrel': P['barrel'], 'crate': P['crate'], 'bush_round': P['bush'], 'wildflowers': P['wildflowers'], 'rock_pair': P['rockery']})
+    P = props(); obj, _ = batch1(); mb = obj.pop('mailbox')
+    atlas_hd('objects', {'lantern_post': P['lantern'], 'barrel': P['barrel'], 'crate': P['crate'], 'bush_round': P['bush'], 'wildflowers': P['wildflowers'], 'rock_pair': P['rockery'], **obj})
+    fit_building(mb, 12, 20).save(OUT + 'mailbox.webp', 'WEBP', quality=88, method=6)   # (the mailbox is its own texture in the game)
 
 
 def seasonal():
@@ -126,6 +164,10 @@ def items():
         ob = obj_of.get(iid)
         if ob and ob in old['objs']:
             w, h = old['objs'][ob][:2]; ims['o_' + ob] = fit_building(o, w, h)
+    obj, _ = batch1()   # the six starter crops' bag icons, from the batch-1 harvest pictures
+    for c in ['turnip', 'carrot', 'potato', 'tomato', 'corn', 'pumpkin']:
+        o = obj[c + '_item']; k = 20 * K / max(o['mask'].shape); im = H.soft(o, k); cv = Image.new('RGBA', (24 * K, 24 * K))
+        cv.paste(im, ((24 * K - im.width) // 2, (24 * K - im.height) // 2), im); ims['i_' + c] = cv
     pack(ims, 'items'); print('items', sum(k.startswith('i_') for k in ims), 'icons,', sum(k.startswith('o_') for k in ims), 'objects')
 
 
@@ -144,6 +186,7 @@ def town():
     new['derby'] = cells(A + 'derby_arch.png', 1, 1, keep=.002)[0][0]
     P = props()
     new.update(bench=P['bench'], planter=P['planter'], flowerbed=P['flowerbed'], hedge=P['hedge'], lamp=P['lamp'], stall=farm_objects()['farmstand'])
+    new.update(batch1()[1])
     ims = {}
     for name, f in tj.items():
         r = f['frame']; w, h = r['w'], r['h']
