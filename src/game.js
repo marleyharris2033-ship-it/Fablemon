@@ -2946,7 +2946,8 @@ class Farm extends World {
     toast(`You filled the compost bin. Fertiliser in ${compostDays(o)} days.`, 2000); this.drawObj(x, y);
   }
   objTex(t) {
-    const [tex, fr] = OBJ_ART[t];
+    let [tex, fr] = OBJ_ART[t];
+    if (tex === 'ic' && SAP_CANVAS[fr]) tex = 'cv';   // 30 Nov: the sprinkler, scarecrow and chest have their own HD pictures now
     if (tex === 'ic' || tex === 'cv') { const key = tex + '_' + fr; if (!this.textures.exists(key)) this.textures.addCanvas(key, tex === 'ic' ? ICON_CANVAS[fr] : SAP_CANVAS[fr]); return [key, undefined]; }
     if (tex === 'town' && HDW.fv && HDW.fv.frames['tw_' + fr]) return ['fv', 'tw_' + fr];   // 26 Nov: the farm's copy (see cut_fv.py)
     return [tex, fr];

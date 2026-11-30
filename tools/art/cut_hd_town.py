@@ -192,6 +192,11 @@ def items():
     for c, o in hv.items():
         k = 20 * K / max(o['mask'].shape); im = H.soft(o, k); cv = Image.new('RGBA', (24 * K, 24 * K))
         cv.paste(im, ((24 * K - im.width) // 2, (24 * K - im.height) // 2), im); ims['i_' + c] = cv
+    # 30 Nov: the basic sprinkler, scarecrow and chest (they were drawn from their old 24px bag icons)
+    g = fixed(B1 + '07_Sprinkler_Scarecrow_Chest.png', 1, 3)[0]
+    for iid, o, (w, h) in (('sprinkler', g[0], tuple(old['objs']['sprinkler2'][:2])), ('scarecrow', g[1], (20, 28)), ('chest', g[2], (16, 14))):
+        k = 22 * K / max(o['mask'].shape); im = H.soft(o, k); c = Image.new('RGBA', (24 * K, 24 * K))
+        c.paste(im, ((24 * K - im.width) // 2, 23 * K - im.height), im); ims['i_' + iid] = c; ims['o_' + iid] = fit_building(o, w, h)
     pack(ims, 'items'); print('items', sum(k.startswith('i_') for k in ims), 'icons,', sum(k.startswith('o_') for k in ims), 'objects')
 
 
