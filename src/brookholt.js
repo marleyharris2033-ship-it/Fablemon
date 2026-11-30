@@ -40,7 +40,7 @@ function bhBoard() {
   });
 }
 
-const BH_SHOP = [['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 120], ['bog_peat', 25], ['root_charm', 45], ['sturdy_charm', 130]];
+const BH_SHOP = [['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 25], ['bog_peat', 25], ['root_charm', 45], ['sturdy_charm', 130]];
 function bhDoor(sc, id) {
   const b = ROUTES.brookholt.buildings.find(q => q.id === id);
   if (b.repair && !bhDone(id)) return toast(`${b.name}: boarded up. Its repair can be funded at the notice board.`, 2600);
@@ -104,8 +104,8 @@ Object.assign(ITEMS, {
   wild_rice: { name: 'Wild Rice', stack: 999, sell: 175, desc: 'Long dark grains from the marsh. Sells for 175g.' },
   cranberry_seeds: { name: 'Cranberry Seeds', stack: 999, seed: 'cranberry', sell: 45, desc: 'Fall. Needs waterlogged ground: next to water, or on Bog Peat. Ready in 8 days.' },
   cranberry: { name: 'Cranberries', stack: 999, sell: 210, desc: 'Tart red berries that bob on flooded beds. Sells for 210g.' },
-  lotus_seeds: { name: 'Lotus Seeds', stack: 999, seed: 'lotus', sell: 60, desc: 'Summer. Needs waterlogged ground: next to water, or on Bog Peat. Ready in 10 days.' },
-  lotus_root: { name: 'Lotus Root', stack: 999, sell: 280, desc: 'Crunchy, with a pretty lace pattern inside. Sells for 280g.' },
+  lotus_seeds: { name: 'Lotus Seeds', stack: 999, seed: 'lotus', sell: 12, desc: 'Summer. Needs waterlogged ground: next to water, or on Bog Peat. Ready in 3 days.' },   // 30 Nov (the user's call): quick and cheap, like turnips
+  lotus_root: { name: 'Lotus Root', stack: 999, sell: 55, desc: 'Crunchy, with a pretty lace pattern inside. Sells for 55g.' },
   bog_peat: { name: 'Bog Peat', stack: 999, peat: 1, sell: 8, desc: 'Spread it on tilled soil to waterlog it for good. Waterlogged soil never needs watering, but only bog crops will grow in it: wild rice, cranberries and lotus.' },
 });
 // wetland dishes: three give your Fablemon a boost in battle for the rest of the day (one boost at a time)
@@ -125,7 +125,7 @@ Object.assign(CROPS, {
   watercress: cvCrop('watercress', 3, [0, 1], { edge: 1 }),
   wildrice: cvCrop('wildrice', 9, [1, 2], { bog: 1, item: 'wild_rice' }),
   cranberry: cvCrop('cranberry', 8, [2], { bog: 1 }),
-  lotus: cvCrop('lotus', 10, [1], { bog: 1, item: 'lotus_root' }),
+  lotus: cvCrop('lotus', 3, [1], { bog: 1, item: 'lotus_root' }),
 });
 // is a farm tile right beside water?
 const waterEdge = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if ((dx || dy) && X >= 0 && Y >= 0 && X < W && Y < H && farm && farm.waterish[Y * W + X]) return true; } return false; };

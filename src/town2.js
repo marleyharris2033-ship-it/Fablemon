@@ -147,7 +147,7 @@ if (typeof TASTE !== 'undefined') for (const [v, id] of [['barney', 'potato_grat
 /* ---------- 4. Marigold's customer orders */
 const STORE_LV = [[3, 'Marigold now stocks hay and grain.'], [8, 'Marigold now stocks fertiliser.'], [15, 'Marigold now stocks seeds from all over the valley.']];
 const STORE_EXTRA = [[[{ id: 'hay', price: 40 }, { id: 'grain', price: 30 }]], [[{ id: 'fertiliser', price: 120 }]],
-  [[...[['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 120], ['cragberry_seeds', 60], ['quarrypepper_seeds', 80], ['flintcorn_seeds', 110], ['geodemelon_seeds', 160], ['samphire_seeds', 50], ['lanterngourd_seeds', 150], ['moorwheat_seeds', 100], ['moorberry_seeds', 140]].map(([id, price]) => ({ id, price }))]]];
+  [[...[['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 25], ['cragberry_seeds', 60], ['quarrypepper_seeds', 80], ['flintcorn_seeds', 110], ['geodemelon_seeds', 160], ['samphire_seeds', 50], ['lanterngourd_seeds', 150], ['moorwheat_seeds', 100], ['moorberry_seeds', 140]].map(([id, price]) => ({ id, price }))]]];
 const store = () => (S.store = S.store || { orders: [], week: -1, done: 0 });
 const storeLv = () => STORE_LV.filter(([n]) => store().done >= n).length;
 const CUSTOMERS = ['Mrs Pennywhistle', 'Young Tom', 'The Hendersons', 'Old Mr Ashby', 'Daisy from the mill', 'A hungry traveller', 'The school cook', 'Mr and Mrs Fairweather'];

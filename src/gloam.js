@@ -893,7 +893,7 @@ function ghCrypt(sc) {
 }
 
 /* ---------- side: the Night Market (after dark in the square), and Gleam's gossip */
-const GH_SEEDS = ['lanterngourd_seeds', 'geodemelon_seeds', 'lotus_seeds', 'emberbeet_seeds', 'moorberry_seeds', 'noonbell_seed'];
+const GH_SEEDS = ['lanterngourd_seeds', 'geodemelon_seeds', 'emberbeet_seeds', 'moorberry_seeds', 'noonbell_seed'];
 const GH_BARTER = [[['pumpkin', 6], ['starpetal_charm', 1]], [['potato', 10], ['stone_lantern', 1]], [['lantern_gourd', 4], ['heartwood_charm', 1]], [['corn', 8], ['mon_treat', 3]], [['tomato', 10], ['mossveil_charm', 1]]];
 const GH_GOSSIP = [
   { price: 2500, t: "One of the convoy guards dropped a crate of 'confiscated goods' in the Undercroft's north-east chamber, and never went back for it. Silly man." },

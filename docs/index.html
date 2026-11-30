@@ -12,7 +12,7 @@
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
-    var rep = 'Fablemon build 20261129-2308\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    var rep = 'Fablemon build 20261130-0020\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
     d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px system-ui;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
@@ -574,15 +574,15 @@ body:has(.modal.show) #toast,body:has(#battle.show) #toast{top:auto !important;b
 }
 @media (orientation:landscape) and (min-width:900px) and (min-height:700px) and (max-height:899px){ #rtbMoves{width:min(calc(100vw / 1.3 - 236px),640px) !important} }
 </style>
-<link rel="manifest" href="manifest.webmanifest?v=20261129-230806">
-<link rel="apple-touch-icon" href="icon-180.png?v=20261129-230806">
-<link rel="icon" type="image/png" href="icon-192.png?v=20261129-230806">
+<link rel="manifest" href="manifest.webmanifest?v=20261130-002036">
+<link rel="apple-touch-icon" href="icon-180.png?v=20261130-002036">
+<link rel="icon" type="image/png" href="icon-192.png?v=20261130-002036">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Fablemon">
 <meta name="theme-color" content="#1f2a1e">
-<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261129-230806').catch(() => {}));
+<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261130-002036').catch(() => {}));
   // a new version took over: on the title screen, load it now; mid-game, leave it for next time
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (typeof S === 'undefined' || !S) location.reload(); });
   // 26 Nov: fetch the rest of the art for offline play only after a minute in the game, so it doesn't slow the first start
@@ -6603,7 +6603,7 @@ function bhBoard() {
   });
 }
 
-const BH_SHOP = [['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 120], ['bog_peat', 25], ['root_charm', 45], ['sturdy_charm', 130]];
+const BH_SHOP = [['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 25], ['bog_peat', 25], ['root_charm', 45], ['sturdy_charm', 130]];
 function bhDoor(sc, id) {
   const b = ROUTES.brookholt.buildings.find(q => q.id === id);
   if (b.repair && !bhDone(id)) return toast(`${b.name}: boarded up. Its repair can be funded at the notice board.`, 2600);
@@ -6667,8 +6667,8 @@ Object.assign(ITEMS, {
   wild_rice: { name: 'Wild Rice', stack: 999, sell: 175, desc: 'Long dark grains from the marsh. Sells for 175g.' },
   cranberry_seeds: { name: 'Cranberry Seeds', stack: 999, seed: 'cranberry', sell: 45, desc: 'Fall. Needs waterlogged ground: next to water, or on Bog Peat. Ready in 8 days.' },
   cranberry: { name: 'Cranberries', stack: 999, sell: 210, desc: 'Tart red berries that bob on flooded beds. Sells for 210g.' },
-  lotus_seeds: { name: 'Lotus Seeds', stack: 999, seed: 'lotus', sell: 60, desc: 'Summer. Needs waterlogged ground: next to water, or on Bog Peat. Ready in 10 days.' },
-  lotus_root: { name: 'Lotus Root', stack: 999, sell: 280, desc: 'Crunchy, with a pretty lace pattern inside. Sells for 280g.' },
+  lotus_seeds: { name: 'Lotus Seeds', stack: 999, seed: 'lotus', sell: 12, desc: 'Summer. Needs waterlogged ground: next to water, or on Bog Peat. Ready in 3 days.' },   // 30 Nov (the user's call): quick and cheap, like turnips
+  lotus_root: { name: 'Lotus Root', stack: 999, sell: 55, desc: 'Crunchy, with a pretty lace pattern inside. Sells for 55g.' },
   bog_peat: { name: 'Bog Peat', stack: 999, peat: 1, sell: 8, desc: 'Spread it on tilled soil to waterlog it for good. Waterlogged soil never needs watering, but only bog crops will grow in it: wild rice, cranberries and lotus.' },
 });
 // wetland dishes: three give your Fablemon a boost in battle for the rest of the day (one boost at a time)
@@ -6688,7 +6688,7 @@ Object.assign(CROPS, {
   watercress: cvCrop('watercress', 3, [0, 1], { edge: 1 }),
   wildrice: cvCrop('wildrice', 9, [1, 2], { bog: 1, item: 'wild_rice' }),
   cranberry: cvCrop('cranberry', 8, [2], { bog: 1 }),
-  lotus: cvCrop('lotus', 10, [1], { bog: 1, item: 'lotus_root' }),
+  lotus: cvCrop('lotus', 3, [1], { bog: 1, item: 'lotus_root' }),
 });
 // is a farm tile right beside water?
 const waterEdge = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if ((dx || dy) && X >= 0 && Y >= 0 && X < W && Y < H && farm && farm.waterish[Y * W + X]) return true; } return false; };
@@ -15131,7 +15131,7 @@ if (typeof TASTE !== 'undefined') for (const [v, id] of [['barney', 'potato_grat
 /* ---------- 4. Marigold's customer orders */
 const STORE_LV = [[3, 'Marigold now stocks hay and grain.'], [8, 'Marigold now stocks fertiliser.'], [15, 'Marigold now stocks seeds from all over the valley.']];
 const STORE_EXTRA = [[[{ id: 'hay', price: 40 }, { id: 'grain', price: 30 }]], [[{ id: 'fertiliser', price: 120 }]],
-  [[...[['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 120], ['cragberry_seeds', 60], ['quarrypepper_seeds', 80], ['flintcorn_seeds', 110], ['geodemelon_seeds', 160], ['samphire_seeds', 50], ['lanterngourd_seeds', 150], ['moorwheat_seeds', 100], ['moorberry_seeds', 140]].map(([id, price]) => ({ id, price }))]]];
+  [[...[['watercress_seeds', 40], ['wildrice_seeds', 80], ['cranberry_seeds', 90], ['lotus_seeds', 25], ['cragberry_seeds', 60], ['quarrypepper_seeds', 80], ['flintcorn_seeds', 110], ['geodemelon_seeds', 160], ['samphire_seeds', 50], ['lanterngourd_seeds', 150], ['moorwheat_seeds', 100], ['moorberry_seeds', 140]].map(([id, price]) => ({ id, price }))]]];
 const store = () => (S.store = S.store || { orders: [], week: -1, done: 0 });
 const storeLv = () => STORE_LV.filter(([n]) => store().done >= n).length;
 const CUSTOMERS = ['Mrs Pennywhistle', 'Young Tom', 'The Hendersons', 'Old Mr Ashby', 'Daisy from the mill', 'A hungry traveller', 'The school cook', 'Mr and Mrs Fairweather'];
@@ -18966,7 +18966,7 @@ function ghCrypt(sc) {
 }
 
 /* ---------- side: the Night Market (after dark in the square), and Gleam's gossip */
-const GH_SEEDS = ['lanterngourd_seeds', 'geodemelon_seeds', 'lotus_seeds', 'emberbeet_seeds', 'moorberry_seeds', 'noonbell_seed'];
+const GH_SEEDS = ['lanterngourd_seeds', 'geodemelon_seeds', 'emberbeet_seeds', 'moorberry_seeds', 'noonbell_seed'];
 const GH_BARTER = [[['pumpkin', 6], ['starpetal_charm', 1]], [['potato', 10], ['stone_lantern', 1]], [['lantern_gourd', 4], ['heartwood_charm', 1]], [['corn', 8], ['mon_treat', 3]], [['tomato', 10], ['mossveil_charm', 1]]];
 const GH_GOSSIP = [
   { price: 2500, t: "One of the convoy guards dropped a crate of 'confiscated goods' in the Undercroft's north-east chamber, and never went back for it. Silly man." },
@@ -23274,7 +23274,7 @@ function bicon(n, cls) {
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
 // the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
-{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261129-2308</div>'); } } catch (e) {} return r; }; }
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-0020</div>'); } } catch (e) {} return r; }; }
 
 /* ===== The farmer's states (29 Nov 2026)
    One place owns the farmer's look: which animation plays, which way they face, and whether they can be seen.
