@@ -12,7 +12,7 @@
       d.onclick = function () { d.remove(); }; (document.body || document.documentElement).appendChild(d); }
     // 29 Nov: a "Copy details" button puts everything a bug report needs on the clipboard (build, area, screen, device)
     var sc = ''; try { sc = (window.game && game.scene.getScenes(true).map(function (s) { return s.sys.settings.key + (s.RK ? ':' + s.RK : ''); }).join(',')) || ''; } catch (e) {}
-    var rep = 'Fablemon build 20261130-1422\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
+    var rep = 'Fablemon build 20261130-1641\nError: ' + msg + (where ? '\nAt: ' + where : '') + '\nArea: ' + sc + '\nScreen: ' + innerWidth + 'x' + innerHeight + ' (' + (innerWidth > innerHeight ? 'landscape' : 'portrait') + ', x' + (window.devicePixelRatio || 1) + ')\nDevice: ' + navigator.userAgent;
     try { var log = JSON.parse(localStorage.getItem('fmErrLog') || '[]'); log.push({ t: Date.now(), r: rep }); localStorage.setItem('fmErrLog', JSON.stringify(log.slice(-10))); } catch (e) {}
     d.innerHTML = '<b>Something went wrong.</b> Tap <u>Copy details</u> and paste it in a bug report, or take a screenshot. <span style="float:right;opacity:.8">✕</span><br><span style="opacity:.85">' + String(msg).replace(/</g, '&lt;').slice(0, 300) + (where ? ' @ ' + String(where).replace(/</g, '&lt;').slice(-60) : '') + '</span><br><button style="margin-top:6px;font:700 12px Fable,Georgia,serif;padding:5px 10px;border-radius:6px;border:0;background:#fff;color:#5a1e14">Copy details</button>';
     d.querySelector('button').onclick = function (ev) { ev.stopPropagation(); var b = this; try { navigator.clipboard.writeText(rep).then(function () { b.textContent = 'Copied ✓'; }, function () { prompt('Copy this:', rep); }); } catch (e) { prompt('Copy this:', rep); } };
@@ -577,15 +577,15 @@ body:has(.modal.show) #toast,body:has(#battle.show) #toast{top:auto !important;b
 /* 30 Nov: one font everywhere */
 body,button,input,select,textarea{font-family:"Fable",Georgia,serif !important}
 </style>
-<link rel="manifest" href="manifest.webmanifest?v=20261130-142249">
-<link rel="apple-touch-icon" href="icon-180.png?v=20261130-142249">
-<link rel="icon" type="image/png" href="icon-192.png?v=20261130-142249">
+<link rel="manifest" href="manifest.webmanifest?v=20261130-164147">
+<link rel="apple-touch-icon" href="icon-180.png?v=20261130-164147">
+<link rel="icon" type="image/png" href="icon-192.png?v=20261130-164147">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Fablemon">
 <meta name="theme-color" content="#1f2a1e">
-<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261130-142249').catch(() => {}));
+<script>if ('serviceWorker' in navigator) { addEventListener('load', () => navigator.serviceWorker.register('sw.js?v=20261130-164147').catch(() => {}));
   // a new version took over: on the title screen, load it now; mid-game, leave it for next time
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (typeof S === 'undefined' || !S) location.reload(); });
   // 26 Nov: fetch the rest of the art for offline play only after a minute in the game, so it doesn't slow the first start
@@ -859,7 +859,10 @@ function villWander(id) {
    Rules live in plain modules (inventory, map, time, weather); Phaser only draws.
    ===================================================================== */
 const $ = id => document.getElementById(id);
-const DPR = () => Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1)));
+// 30 Nov: a big high-density screen (a 4K or Retina monitor, full screen) asked for 8+ million pixels a frame and crawled.
+// Keep the canvas within about twice a phone's pixel count: step the density down until it fits (never below 1).
+const DPR_BUDGET = 6e6;
+const DPR = () => { let d = Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1))); while (d > 1 && innerWidth * innerHeight * d * d > DPR_BUDGET) d--; return d; };
 // keep the canvas at full device resolution when the window or phone orientation changes
 addEventListener('resize', () => { if (typeof game !== 'undefined' && game && game.scale) { game.scale.resize(Math.round(innerWidth * DPR()), Math.round(innerHeight * DPR())); game.scale.setZoom(1 / DPR()); } });
 const W = 80, H = 60, T = 16;
@@ -23302,7 +23305,7 @@ function bicon(n, cls) {
   return `<i class="bico${cls ? ' ' + cls : ''}" style="background-position:${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 3 * 100}%"></i>`;
 }
 // the build number at the foot of Settings, so bug reports can say which version they're on (29 Nov)
-{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-1422</div>'); } } catch (e) {} return r; }; }
+{ const _om2 = openModal; openModal = function (...a) { const r = _om2.apply(this, a); try { if (/^Settings/.test($('mTitle').textContent)) { const b = $('mBody'); if (b && !b.querySelector('.fmVer')) b.insertAdjacentHTML('beforeend', '<div class="fmVer" style="text-align:center;opacity:.55;font-size:11px;margin:10px 0 2px">Fablemon: Wild Roots · build 20261130-1641</div>'); } } catch (e) {} return r; }; }
 
 /* ===== The farmer's states (29 Nov 2026)
    One place owns the farmer's look: which animation plays, which way they face, and whether they can be seen.

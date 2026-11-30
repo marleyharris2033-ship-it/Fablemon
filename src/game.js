@@ -4,7 +4,10 @@
    Rules live in plain modules (inventory, map, time, weather); Phaser only draws.
    ===================================================================== */
 const $ = id => document.getElementById(id);
-const DPR = () => Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1)));
+// 30 Nov: a big high-density screen (a 4K or Retina monitor, full screen) asked for 8+ million pixels a frame and crawled.
+// Keep the canvas within about twice a phone's pixel count: step the density down until it fits (never below 1).
+const DPR_BUDGET = 6e6;
+const DPR = () => { let d = Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1))); while (d > 1 && innerWidth * innerHeight * d * d > DPR_BUDGET) d--; return d; };
 // keep the canvas at full device resolution when the window or phone orientation changes
 addEventListener('resize', () => { if (typeof game !== 'undefined' && game && game.scale) { game.scale.resize(Math.round(innerWidth * DPR()), Math.round(innerHeight * DPR())); game.scale.setZoom(1 / DPR()); } });
 const W = 80, H = 60, T = 16;
