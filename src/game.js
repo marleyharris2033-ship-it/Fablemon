@@ -3257,6 +3257,7 @@ const Talk = (() => {
   const el = $('talk');
   function show() {
     const L = lines[i], who = L.who;
+    if (!L.img && HD['port_' + who] && HD['port_' + who][L.f || 0]) { L.img = HD['port_' + who][L.f || 0]; HD_SMOOTH.add(L.img); }   // Bramble and Marigold's smooth faces (cut_villagers.py)
     if (L.img) { $('tface').style.backgroundImage = `url(${L.img})`; $('tface').style.backgroundSize = '80px 80px'; $('tface').style.backgroundPosition = '0 0'; $('tface').style.imageRendering = HD_SMOOTH.has(L.img) ? 'auto' : ''; }
     else { $('tface').style.backgroundImage = `url(${ASSET.portraits})`; $('tface').style.backgroundSize = ''; $('tface').style.backgroundPosition = `${-(L.f || 0) * 80}px ${-FACES[who] * 80}px`; }
         $('tname').innerHTML = `<span>${L.name || NPC_NAMES[who]}</span><span class="h">${L.name ? (L.hearts || '') : heartStr(who)}</span>`;
