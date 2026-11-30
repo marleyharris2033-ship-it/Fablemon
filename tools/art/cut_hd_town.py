@@ -112,6 +112,26 @@ def batch1():
     return obj, town
 
 
+B2 = 'art_incoming/batch2/'   # 30 Nov: the 15 crops that were drawn in code (batch 2)
+B2_CROPS = [('01_Watercress_Wild_Rice_Cranberry.png', [('watercress', 'watercress', 16), ('wildrice', 'wild_rice', 16), ('cranberry', 'cranberry', 18)]),
+            ('02_Lotus_Frost_Kale_Ember_Beet.png', [('lotus', 'lotus_root', 22), ('frostkale', 'frost_kale', 17), ('emberbeet', 'ember_beet', 17)]),
+            ('03_Snowpea_Cragberry_Quarry_Pepper.png', [('snowpea', 'snowpea', 15), ('cragberry', 'cragberry', 22), ('quarrypepper', 'quarry_pepper', 21)]),
+            ('04_Flintcorn_Geode_Melon_Samphire.png', [('flintcorn', 'flintcorn', 20), ('geodemelon', 'geode_melon', 22), ('samphire', 'samphire', 21)]),
+            ('05_Lantern_Gourd_Highmoor_Wheat_Moorberry.png', [('lanterngourd', 'lantern_gourd', 22), ('moorwheat', 'highmoor_wheat', 20), ('moorberry', 'moorberry', 21)])]
+
+
+def batch2():
+    """growth stages (one scale per crop, set by the grown plant's width in game pixels) -> 'c_<crop><1-4>', and the harvests"""
+    stages, harvest = {}, {}
+    for f, rows in B2_CROPS:
+        g = fixed(B2 + f, 3, 5)
+        for r, (cid, item, w) in enumerate(rows):
+            k = w * K / g[r][3]['mask'].shape[1]
+            for st in range(4): stages[f'c_{cid}{st + 1}'] = H.soft(g[r][st], k)
+            harvest[item] = g[r][4]
+    return stages, harvest
+
+
 def objects():
     P = props(); obj, _ = batch1(); mb = obj.pop('mailbox')
     atlas_hd('objects', {'lantern_post': P['lantern'], 'barrel': P['barrel'], 'crate': P['crate'], 'bush_round': P['bush'], 'wildflowers': P['wildflowers'], 'rock_pair': P['rockery'], **obj})
@@ -167,6 +187,10 @@ def items():
     obj, _ = batch1()   # the six starter crops' bag icons, from the batch-1 harvest pictures
     for c in ['turnip', 'carrot', 'potato', 'tomato', 'corn', 'pumpkin']:
         o = obj[c + '_item']; k = 20 * K / max(o['mask'].shape); im = H.soft(o, k); cv = Image.new('RGBA', (24 * K, 24 * K))
+        cv.paste(im, ((24 * K - im.width) // 2, (24 * K - im.height) // 2), im); ims['i_' + c] = cv
+    st, hv = batch2(); ims.update(st)   # (frames not named i_ become crop canvases in hd.js)
+    for c, o in hv.items():
+        k = 20 * K / max(o['mask'].shape); im = H.soft(o, k); cv = Image.new('RGBA', (24 * K, 24 * K))
         cv.paste(im, ((24 * K - im.width) // 2, (24 * K - im.height) // 2), im); ims['i_' + c] = cv
     pack(ims, 'items'); print('items', sum(k.startswith('i_') for k in ims), 'icons,', sum(k.startswith('o_') for k in ims), 'objects')
 
