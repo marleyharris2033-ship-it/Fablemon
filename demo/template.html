@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fablemon: Wild Roots (test farm)</title>
+<style>
+@font-face{font-family:"Fable";src:url(__F5__) format("woff");font-weight:100 600}
+@font-face{font-family:"Fable";src:url(__F7__) format("woff");font-weight:700 900}
+:root{--ink:#3A3A50;--wood:#B5754D;--wood2:#DAA463;--cream:#F4E8CC;--cream2:#E9D6AE;--leaf:#479757;--amber:#F2B22B;--red:#AB4A36}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#20202c;font-family:"Fable",Georgia,serif;color:var(--ink);touch-action:none}
+canvas{display:block}
+.panel{background:var(--cream);border:3px solid var(--ink);box-shadow:inset 0 0 0 2px var(--wood2),0 3px 0 rgba(0,0,0,.35);border-radius:6px}
+#top{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;z-index:5}
+#gold,#bagline{padding:4px 10px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
+#bagline:empty{display:none}
+#bagline img,#gold i{width:20px;height:20px;image-rendering:pixelated}
+#gold i{display:inline-block;border-radius:50%;background:radial-gradient(circle at 35% 35%,#F8D239,#E6AE55 60%,#AA8F5A);border:2px solid var(--ink);width:16px;height:16px}
+#bagline span{margin-right:6px}
+#topR{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px;z-index:5}
+.sq{width:42px;height:42px;display:grid;place-items:center;font-weight:900;font-size:18px;cursor:pointer}
+#hotbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:4px;padding:5px;z-index:5}
+.slot{width:46px;height:46px;border:2px solid var(--ink);border-radius:5px;background:var(--cream2);position:relative;display:grid;place-items:center;cursor:pointer}
+.slot img{width:32px;height:32px;image-rendering:pixelated}
+.slot.on{background:#FFF6DD;box-shadow:0 0 0 3px var(--amber)}
+.slot b{position:absolute;right:2px;bottom:0;font-size:12px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.slot small{position:absolute;left:3px;top:0;font-size:10px;opacity:.6}
+#stick{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(76px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:rgba(58,58,80,.25);border:3px solid rgba(58,58,80,.5);z-index:4}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--cream);border:3px solid var(--ink)}
+#btns{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(80px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:10px;z-index:4}
+.btn{min-width:84px;height:84px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-weight:900;font-size:16px;color:#fff;text-shadow:0 1px 0 var(--ink);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+#use{background:var(--leaf)}#atk{background:var(--red)}#dodge{background:#3A93B0;min-width:64px;height:64px;font-size:13px}#run{background:#6C6E85;min-width:54px;height:54px;font-size:12px}
+.cool{opacity:.45}
+#battle{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:8px;z-index:6}
+.hp{padding:5px 10px;min-width:150px;font-weight:700;font-size:13px}
+.bar{height:8px;border:2px solid var(--ink);border-radius:4px;background:#d9c9a5;margin-top:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:#53A65D;transition:width .2s}
+.bar.x i{background:#5BC9D2}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:30%;padding:8px 14px;font-weight:700;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;text-align:center;max-width:86vw}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:rgba(20,20,30,.55);display:none;align-items:center;justify-content:center;z-index:20}
+#modal .panel{padding:14px 16px;width:min(92vw,360px);max-height:86vh;overflow:auto}
+#modal h2{margin:0 0 8px;font-size:20px}
+#modal p{margin:6px 0;font-size:15px;line-height:1.4}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row img{width:28px;height:28px;image-rendering:pixelated}
+.row span{flex:1}
+.mbtn{padding:7px 12px;border:2px solid var(--ink);border-radius:6px;background:var(--wood2);font:700 14px "Fable",Georgia,serif;color:var(--ink);cursor:pointer}
+.mbtn.go{background:var(--leaf);color:#fff}
+input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid var(--ink);border-radius:6px;width:100%;margin:6px 0;background:#fff}
+#fade{position:fixed;inset:0;background:#141420;opacity:0;pointer-events:none;transition:opacity .5s;z-index:15}
+#fade.on{opacity:1}
+@media (orientation:landscape) and (max-height:500px){#stick{bottom:calc(14px + env(safe-area-inset-bottom))}#btns{bottom:calc(14px + env(safe-area-inset-bottom))}.btn{min-width:72px;height:72px}}
+</style>
+</head>
+<body>
+<div id="top"><div id="gold" class="panel"><i></i><span id="goldN">0</span></div><div id="bagline" class="panel"></div></div>
+<div id="topR"><div id="bInfo" class="panel sq" title="About">i</div></div>
+<div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
+<div id="hotbar" class="panel"></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="btns"><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
+<div id="toast" class="panel"></div>
+<div id="modal"><div class="panel" id="mbox"></div></div>
+<div id="fade"></div>
+<script>__PHASER__</script>
+<script>const ASSETS = __ASSETS__;</script>
+<script>__GAME__</script>
+</body>
+</html>
