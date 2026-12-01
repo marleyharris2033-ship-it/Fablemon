@@ -240,6 +240,11 @@ A['i_veg_soup'] = uri(vs)                       # placeholder bowl
 for c in ('potato', 'cabbage', 'strawberry'):
     A['i_' + c] = uri(cut2('13_crops.png', c)); A['i_s_' + c] = uri(cut2('13_crops.png', c + '_seed_bag'))
 
+# ---- the Rootgate (placeholder until the user's art): the pack's huge oak with a glowing hollow cut into its trunk ----
+rg = L(f'{SF}/Trees_16x16/Tree_Oak_Blue_Green_Huge_16x16.png'); d = ImageDraw.Draw(rg)
+d.rounded_rectangle([47, 103, 64, 127], 6, fill=INKc); d.rounded_rectangle([49, 106, 62, 127], 5, fill=(31, 42, 52, 255)); d.rounded_rectangle([51, 110, 60, 127], 4, fill=(48, 96, 92, 255))
+for (x, y) in ((45, 110), (66, 112), (50, 100), (61, 101)): d.rectangle([x, y, x + 1, y + 1], fill=(127, 224, 200, 255))
+A['rootgate'] = uri(rg)
 # ---- inventory UI kit and satchel opening (art/ui_kit) ----
 UK = os.path.join(ROOT, 'art', 'ui_kit'); kit = L(os.path.join(UK, 'inventory_kit.png'))
 for k, (x, y, w, h) in json.load(open(os.path.join(UK, 'pieces.json'))).items(): A['ui_' + k] = uri(kit.crop((x, y, x + w, y + h)))
