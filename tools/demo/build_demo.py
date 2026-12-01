@@ -160,6 +160,38 @@ ch = L(f'{AN}/Chickens_and_Roosters/Chick_16x16.png'); dk = Image.new('RGBA', (7
 for r, sy in ((0, 16), (1, 32)):
     for c in range(24): dk.alpha_composite(ch.crop((c * 16, sy, c * 16 + 16, sy + 16)), (c * 32 + 8, r * 32 + 15))
 A['pet_puddle'] = uri(dk)
+
+# ---- the user's ChatGPT farm sheets (1 Dec 2026), already native and on the palette; replace the placeholders above ----
+NB = os.path.join(ROOT, 'art', 'farm_batch1'); FJ = json.load(open(os.path.join(NB, 'frames.json')))
+def cut(sheet, name): x, y, w, h = FJ[sheet][name]; return L(os.path.join(NB, sheet)).crop((x, y, x + w, y + h))
+for sheet, m in {'04_Farm_objects.png': {'lantern_post': 'o_lantern', 'street_lamp': 'o_lamp', 'barrel': 'o_barrel', 'garden_bench': 'o_bench', 'flower_planter': 'o_planter',
+        'round_flower_bed': 'o_flowerbed', 'trimmed_hedge': 'o_hedge', 'round_bush': 'o_gbush', 'wildflowers': 'o_wildflowers', 'low_stone_wall': 'o_wall', 'stone_pillar': 'o_pillar',
+        'cooking_fire': 'o_pot', 'closed_gate': 'gate_c', 'open_gate': 'gate_o', 'beehive': 'beehive', 'fishing_hut': 'fishhut'},
+    '05_Machines.png': {'butter_churn': 'churn_m', 'mayonnaise_machine': 'mayo_m', 'preserves_station': 'jar_m', 'spinning_wheel': 'spinner_m', 'loom': 'loom_m', 'incubator': 'incubator'},
+    '06_Items.png': {'roasted_turnip': 'i_roast_turnip', 'honey_carrots': 'i_glazed_carrots', 'tomato_salad': 'i_tomato_salad', 'corn_chowder': 'i_corn_chowder', 'pumpkin_pie': 'i_pumpkin_pie',
+        'honey_jar': 'i_honey', 'butter': 'i_butter', 'mayonnaise': 'i_mayonnaise', 'duck_feather': 'i_feather', 'goat_milk': 'i_goat_milk', 'cloth_roll': 'i_cloth', 'preserves': 'i_jar',
+        'animal_brush': 'i_brush', 'duck_egg': 'i_duck_egg', 'golden_egg': 'i_egg_golden', 'goat_cheese': 'i_cheese_wheel', 'potato': 'i_potato', 'potato_seeds': 'i_s_potato'},
+    '07_Farmhouse_room.png': {'dark_oak': 'room_floor', 'wall': 'room_wall', 'window': 'room_window', 'door': 'room_door'}}.items():
+    for n, k in m.items(): A[k] = uri(cut(sheet, n))
+FURN_IDS = {'patchwork_bed': 'f_bed', 'bedside_cabinet': 'f_bedside', 'sage_armchair': 'f_armchair', 'braided_rug': 'f_rug', 'acorn_chest': 'f_chest', 'flower_stool': 'f_stool',
+    'trestle_table': 'f_table', 'ladderback_chair': 'f_chair', 'stone_cookstove': 'f_stove', 'farmhouse_sink': 'f_sink', 'crockery_dresser': 'f_dresser', 'oak_bench': 'f_bench',
+    'carpenters_workbench': 'f_workbench', 'bookcase': 'f_bookcase', 'writing_desk': 'f_desk', 'potted_fern': 'f_fern', 'fablemon_basket': 'f_basket', 'standing_lantern': 'f_lamp',
+    'sage_sofa': 'f_sofa', 'coffee_table': 'f_coffeetable', 'wardrobe': 'f_wardrobe', 'oval_mirror': 'f_mirror', 'rocking_chair': 'f_rocker', 'woven_runner': 'f_runner',
+    'cottage_fireplace': 'f_fireplace', 'tea_trolley': 'f_trolley', 'enamel_icebox': 'f_icebox', 'kitchen_island': 'f_island', 'bakers_rack': 'f_bakersrack', 'parlour_churn': 'f_churn',
+    'parlour_loom': 'f_loom', 'potters_wheel': 'f_potwheel', 'sewing_table': 'f_sewing', 'parlour_spinning_wheel': 'f_spinning', 'herb_rack': 'f_herbrack', 'potting_station': 'f_potting',
+    'cat_tree': 'f_cattree', 'kennel': 'f_kennel', 'feeding_bowls': 'f_bowls', 'scratching_post': 'f_scratcher', 'moss_terrarium': 'f_terrarium', 'window_seat': 'f_windowseat'}
+for sheet in ('08_Furniture_A.png', '09_Furniture_B.png'):
+    for n in FJ[sheet]: A['fu_' + FURN_IDS[n]] = uri(cut(sheet, n))
+# animals: the pack's layout has a static row first, so pad one empty row above idle and walk
+def an_rows(sheet, r0, cell):
+    im = L(os.path.join(NB, sheet)); out = Image.new('RGBA', (24 * cell, 3 * cell)); out.paste(im.crop((0, r0 * cell, 24 * cell, (r0 + 2) * cell)), (0, cell)); return out
+A['an_duck'] = uri(an_rows('01_Animals_A.png', 0, 16)); A['an_duckling'] = uri(an_rows('01_Animals_A.png', 2, 16))
+A['an_goat'] = uri(an_rows('02_Animals_B.png', 0, 32)); A['an_kid'] = uri(an_rows('02_Animals_B.png', 2, 32))
+pets = L(os.path.join(NB, '03_Pets.png')); A['pet_pip'] = uri(pets.crop((0, 0, 768, 64))); A['pet_hazel'] = uri(pets.crop((0, 64, 768, 128)))
+dl = L(os.path.join(NB, '01_Animals_A.png')); dk = Image.new('RGBA', (768, 64))
+for r in range(2):
+    for c in range(24): dk.alpha_composite(dl.crop((c * 16, (2 + r) * 16, c * 16 + 16, (3 + r) * 16)), (c * 32 + 8, r * 32 + 15))
+A['pet_puddle'] = uri(dk)
 A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()

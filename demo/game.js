@@ -121,7 +121,7 @@ const LV = {
   cow: { name: 'Cow', baby: 'calf', bname: 'Calf', home: 'barn', price: 2400, grow: 5, every: 1, out: 'milk', big: 'large_milk', tool: 'milk_pail', tex: ['cow'], about: 'Gives milk every day. A cow who loves you gives large milk.', names: ['Daisy', 'Bluebell', 'Buttercup', 'Moss', 'Willow'] },
 };
 const AN_SIZE = { cow: 48, an_sheep: 32, an_goat: 32, an_lamb: 32, an_kid: 32, an_calf: 32, henW: 16, henB: 16, an_duck: 16, an_chick: 16, an_duckling: 16 };
-const AN_TINT = { an_duck: 0xFFF6C8, an_duckling: 0xFFE070, an_goat: 0xE0B890 };   // placeholders: there are no duck or goat sheets in the pack
+const AN_TINT = {};
 const AN_MOOD = { hen: ['clucks softly', 'fluffs up her feathers', 'pecks your boot'], duck: ['quacks happily', 'waggles her tail', 'nibbles your sleeve'], goat: ['bleats at you', 'nibbles your sleeve', 'headbutts your hand gently'],
   sheep: ['baas contentedly', 'leans against your legs', 'closes its eyes'], cow: ['moos happily', 'nuzzles your hand', 'swishes her tail'] };
 const animalTex = a => a.baby ? 'an_' + LV[a.kind].baby : a.tex;
@@ -907,7 +907,6 @@ Object.assign(Farm.prototype, {
     const w = objW(o.t), tex = o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
     const im = this.add.image(x * T + w * 8, (y + 1) * T, tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
     if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
-    if (o.t === 'beehive') im.setTint(0xF2D27A);   // placeholder: a tinted workshop box until there is beehive art
     const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean));
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
@@ -1273,7 +1272,7 @@ CRAFT_TABS.push(['Bedroom & living', ['f_bed', 'f_bedside', 'f_armchair', 'f_rug
 function furnTextures(sc) {
   const shade = (c, k) => { const r = Math.min(255, Math.max(0, ((c >> 16) & 255) * k)), g = Math.min(255, Math.max(0, ((c >> 8) & 255) * k)), b = Math.min(255, Math.max(0, (c & 255) * k)); return `rgb(${r | 0},${g | 0},${b | 0})`; };
   for (const [id, F] of Object.entries(FURN)) {
-    const key = 'fu_' + id; if (sc.textures.exists(key)) continue;
+    const key = 'fu_' + id; if (sc.textures.exists(key)) continue;   // the real furniture art (loaded from ASSETS) wins
     const w = F.w * 16, h = F.flat ? F.h * 16 : F.h * 16 + 10, cv = sc.textures.createCanvas(key, w, h), g = cv.context;
     g.fillStyle = '#3A3A50';
     if (F.flat) { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 1, h / 2 - 1, 0, 0, 7); g.fill(); g.fillStyle = shade(F.c, 1); g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 2, h / 2 - 2, 0, 0, 7); g.fill();
@@ -1286,6 +1285,13 @@ function furnTextures(sc) {
   }
   if (!sc.textures.exists('h_room')) {   // dark oak floor and a plastered wall
     const cv = sc.textures.createCanvas('h_room', 18 * 16, 11 * 16), g = cv.context;
+    if (sc.textures.exists('room_floor')) {   // the room sheet: plastered walls with two windows over a dark oak floor
+      const fl = sc.textures.get('room_floor').getSourceImage(), wl = sc.textures.get('room_wall').getSourceImage(), wn = sc.textures.get('room_window').getSourceImage();
+      for (let y = 2; y < 11; y++) for (let x = 0; x < 18; x++) g.drawImage(fl, x * 16, y * 16);
+      for (let x = 0; x < 18; x++) g.drawImage(wl, x * 16, 0);
+      for (const x of [2, 6]) g.drawImage(wn, x * 16, 0);
+      cv.refresh(); return;
+    }
     for (let y = 0; y < 11; y++) for (let x = 0; x < 18; x++) {
       if (y < 2) { g.fillStyle = y ? '#C9B59A' : '#E1D2B4'; g.fillRect(x * 16, y * 16, 16, 16); g.fillStyle = '#A88E72'; g.fillRect(x * 16, y * 16 + 15, 16, 1); if (y === 1) { g.fillStyle = '#7A5A42'; g.fillRect(x * 16, 28, 16, 4); } }
       else { g.fillStyle = (x + y) % 2 ? '#6A4430' : '#5E3C2A'; g.fillRect(x * 16, y * 16, 16, 16); g.fillStyle = '#4A2E20'; g.fillRect(x * 16, y * 16 + 7, 16, 1); g.fillRect(x * 16 + ((y * 7) % 16), y * 16, 1, 7); g.fillRect(x * 16 + ((y * 7 + 8) % 16), y * 16 + 8, 1, 8); }
