@@ -190,8 +190,8 @@ class Farm extends Phaser.Scene {
     for (const d of DEB) { d.spr = null; if (!d.gone) this.drawDeb(d); }
     this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil(k);
     this.p = { x: (DOOR.x + .5) * T, y: (DOOR.y + 2) * T, dir: 'down', act: null };
-    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.trail = [];
-    this.mon = { x: this.p.x - 14, y: this.p.y + 4, dir: 'down', act: null, inv: 0, t: 0 };
+    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.trail = Array.from({ length: 20 }, (_, i) => [this.p.x, this.p.y + 19 - i]);
+    this.mon = { x: this.p.x, y: this.p.y + 18, dir: 'down', act: null, inv: 0, t: 0 };
     if (S.mon.job) { this.mon.x = S.mon.job.x * T + 8; this.mon.y = S.mon.job.y * T + 12; }
     this.mspr = this.add.sprite(0, 0, 'ember', 1).setOrigin(.5, 30 / 32);
     this.wilds = []; this.spawnWild(); this.spawnWild();
@@ -451,13 +451,13 @@ class Farm extends Phaser.Scene {
       while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 10 === 0) { ui(); this.light(); if (S.time % 60 === 0) save(); }
         if (S.time >= 26 * 60) { this.sleep(true); break; } } }
     if (!b) {
-      if (!p.act && (vx || vy)) { const sp = 72 * dt; this.moveBy(p, vx * sp, vy * sp); p.dir = this.dirOf(vx, vy, p.dir); this.pspr.play('f_walk_' + p.dir, true); this.trail.push([p.x, p.y]); if (this.trail.length > 60) this.trail.shift(); }
+      if (!p.act && (vx || vy)) { const sp = 72 * dt; this.moveBy(p, vx * sp, vy * sp); p.dir = this.dirOf(vx, vy, p.dir); this.pspr.play('f_walk_' + p.dir, true); }
       else if (!p.act) this.pspr.play('f_idle_' + p.dir, true);
+      // breadcrumb trail of where the farmer has walked, one point per pixel travelled
+      const last = this.trail[this.trail.length - 1];
+      if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
       if (S.mon.job) this.workMon(dt);
-      else { const tgt = this.trail.length > 9 ? this.trail[this.trail.length - 10] : null;
-        const gx = tgt ? tgt[0] : p.x, gy = tgt ? tgt[1] : p.y, dx = gx - m.x, dy = gy - m.y, d = Math.hypot(dx, dy), stop = tgt ? 3 : 22;
-        if (d > 90) { m.x = p.x - 10; m.y = p.y + 2; }
-        else if (d > stop) { const sp = Math.min(d - (tgt ? 0 : 18), 80 * dt); m.x += dx / d * Math.max(0, sp); m.y += dy / d * Math.max(0, sp); m.dir = this.dirOf(dx, dy, m.dir); this.mspr.play('e_walk_' + m.dir, true); } else this.idleMon(m, this.mspr); }
+      else this.followMon(dt);
       for (const w of this.wilds) { if (w.cool > 0) w.cool -= dt; this.wander(w, dt, MEADOW, 22);
         if (w.cool <= 0 && (Math.hypot(w.x - p.x, w.y - p.y) < 20 || (!S.mon.job && Math.hypot(w.x - m.x, w.y - m.y) < 18))) { this.startBattle(w); break; } }
     } else {
@@ -470,6 +470,18 @@ class Farm extends Phaser.Scene {
     }
     this.rainG.clear(); if (S.rain) this.drawRain(dt);
     this.placeAll();
+  }
+  followMon(dt) {
+    // walk the farmer's own path and stay about 22px behind it, so it never lands on top of the farmer
+    const m = this.mon, p = this.p, tr = this.trail; let tx = m.x, ty = m.y;
+    if (Math.hypot(p.x - m.x, p.y - m.y) > 110) { m.x = p.x; m.y = p.y + 14; tx = m.x; ty = m.y; }
+    let acc = 0;
+    for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 22) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
+    if (acc < 22) { tx = m.x; ty = m.y; }
+    const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
+    if (d > .6) { const st = Math.min(d, (d > 8 ? 95 : 72) * dt); m.x += dx / d * st; m.y += dy / d * st;
+      if (d > 1.5) m.dir = this.dirOf(dx, dy, m.dir); this.mspr.play('e_walk_' + m.dir, true); }
+    else this.idleMon(m, this.mspr);
   }
   workMon(dt) { const j = S.mon.job; this.wander(this.mon, dt, { x0: j.x - 3, y0: j.y - 3, x1: j.x + 3, y1: j.y + 3 }, 14, this.mspr); }
   idleMon(m, spr) { spr.anims.stop(); if (!m.act) spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * 4 + 1); }
