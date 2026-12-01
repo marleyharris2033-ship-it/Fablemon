@@ -276,6 +276,7 @@ const ARMOUR = {
   ember_amulet: { name: 'Ember Amulet', slot: 'charm', def: 0, str: 3, need: { amber: 1, copper_bar: 2 }, desc: '+3 Strength.' },
   leaf_ring: { name: 'Leaf Ring', slot: 'charm', def: 1, vit: 2, need: { copper_bar: 1, hazelnut: 2 }, desc: '+2 Vitality.' },
 };
+Object.assign(WEAPONS.wooden_club, { anim: 'hammer' }); Object.assign(WEAPONS.hammer, { anim: 'hammer' }); Object.assign(WEAPONS.spear, { anim: 'spear' }); Object.assign(WEAPONS.bow, { anim: 'bow' });
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need }); }
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from the ⚔ menu.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
 CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
@@ -432,7 +433,7 @@ class Farm extends Phaser.Scene {
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
       else if (k.startsWith('mon_')) { const c = SPECIES[k.slice(4)].cell; this.load.spritesheet(k, v, { frameWidth: c, frameHeight: c }); }
       else if (k === 'fx') this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
-      else if (k === 'farmer_sword' || k === 'farmer_sling' || k === 'farmer_staff') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
+      else if (/^farmer_(sword|sling|staff|spear|hammer|bow|boomerang|wand|orb)$/.test(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else this.load.image(k, v);
     }
   }
@@ -528,7 +529,7 @@ class Farm extends Phaser.Scene {
       for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: ef(ER[d]), frameRate: 7, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: ef(4 + ER[d]), frameRate: 12, repeat: 0 }); }
       A.create({ key: sp + '_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: sp + '_faint', frames: ef(9), frameRate: 5, repeat: 0 }); }
     // the farmer's weapon swings (10 frames a direction) and the combat effects (4 frames a row)
-    for (const [w, tex] of [['sword', 'farmer_sword'], ['sling', 'farmer_sling'], ['staff', 'farmer_staff']]) for (const d of Object.keys(DIR))
+    for (const [w, tex] of [['sword', 'farmer_sword'], ['sling', 'farmer_sling'], ['staff', 'farmer_staff'], ...['spear', 'hammer', 'bow', 'boomerang', 'wand', 'orb'].map(n => [n, 'farmer_' + n])]) for (const d of Object.keys(DIR))
       if (!A.exists('f_' + w + '_' + d)) A.create({ key: 'f_' + w + '_' + d, frames: Array.from({ length: 10 }, (_, i) => ({ key: tex, frame: DIR[d] * 10 + i })), frameRate: 26, repeat: 0 });
     FX_ROWS.forEach((n, r) => { if (n && !A.exists('fx_' + n)) A.create({ key: 'fx_' + n, frames: [0, 1, 2, 3].map(i => ({ key: 'fx', frame: r * 4 + i })), frameRate: 14, repeat: 0 }); });
   }
@@ -1373,7 +1374,7 @@ Object.assign(Farm.prototype, {
     const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now) return;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('agi') * .02);
     const d = DV[p.dir], atk = Wp.atk + heroStat('str');
-    p.act = 'pick'; this.pspr.play({ melee: 'f_sword_', ranged: 'f_sling_', magic: 'f_staff_' }[Wp.kind] + p.dir); this.pspr.once('animationcomplete', () => { p.act = null; });
+    p.act = 'pick'; this.pspr.play('f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir); this.pspr.once('animationcomplete', () => { p.act = null; });
     if (Wp.kind === 'melee') {
       const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14;
       const sl = this.fx(cx, cy, 'sword_slash', p.dir === 'left'); if (sl) sl.setAngle(p.dir === 'up' ? -90 : p.dir === 'down' ? 90 : 0);

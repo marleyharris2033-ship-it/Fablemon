@@ -220,6 +220,7 @@ B2 = os.path.join(ROOT, 'art', 'farm_batch2'); FJ2 = json.load(open(os.path.join
 def cut2(sheet, name): x, y, w, h = FJ2[sheet][name]; return L(os.path.join(B2, sheet)).crop((x, y, x + w, y + h))
 A['farmer_sword'] = uri(L(os.path.join(B2, '01_farmer_sword.png')))
 rg = L(os.path.join(B2, '02_farmer_ranged.png')); A['farmer_sling'] = uri(rg.crop((0, 0, 480, 256))); A['farmer_staff'] = uri(rg.crop((0, 256, 480, 512)))
+for n in ('spear', 'hammer', 'bow', 'boomerang', 'wand', 'orb'): A['farmer_' + n] = uri(L(os.path.join(B2, 'weapon_attacks', 'farmer_' + n + '.png')))
 A['fx'] = uri(L(os.path.join(B2, '05_combat_effects.png'))); A['fx_pebble'] = uri(cut2('05_combat_effects.png', 'pebble_shot_01'))
 WMAP = {'wooden_sword': 'wood_sword'}
 for n in FJ2['03_weapons.png']: A['i_' + WMAP.get(n, n)] = uri(cut2('03_weapons.png', n))
