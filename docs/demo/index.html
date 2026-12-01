@@ -312,7 +312,7 @@ Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
 }) });
 S.weather = S.weather || (S.rain ? 'rain' : 'sun'); S.tomorrow = S.tomorrow || rollWeather(S.day + 1);
 const held = () => S.inv[S.sel];
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
+const save = () => { if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
 const monMax = () => 30 + S.mon.lv * 4, monNext = () => S.mon.lv * 20;
 const addItem = (id, n) => { const left = invAdd(id, n); if (left) toast('Your backpack is full!'); return left; };
 
@@ -854,6 +854,7 @@ function slotHTML(i, sl, cls = '') {
 function select(i) { S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
 let hbMin = false;
 function ui() {
+  if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = WX[S.weather || 'sun'].icon + ' ' + dateStr(); $('timeT').textContent = timeStr();
   $('enFill').style.height = (S.energy / MAX_EN * 100) + '%';
   document.documentElement.style.setProperty('--s', slotSize() + 'px');
@@ -963,8 +964,8 @@ function info() {
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night, and die when their season ends. Rain waters everything for you.</p>
     <p><b>${S.mon.name}:</b> tap 🐾 to give it a job where it's standing; press USE facing it to call it back. Walk into a wild Fablemon in the meadow (east) to battle.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
-    <div class="row" style="justify-content:space-between"><button class="mbtn" id="mReset">Start over</button><button class="mbtn${S.freeMats ? ' go' : ''}" id="mFree">${S.freeMats ? 'Unlimited materials: on' : 'Unlimited materials'}</button><button class="mbtn go" id="mClose">Close</button></div>`, () => {
-    $('mClose').onclick = closeModal; $('mFree').onclick = () => { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone and fiber' : 'Materials back to normal'); info(); }; $('mReset').onclick = () => { const b = $('mReset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe'; return; } localStorage.removeItem(SAVE); location.reload(); };
+    <div class="row" style="justify-content:space-between"><button class="mbtn" id="mReset">Start over</button><button class="mbtn${S.freeMats ? ' go' : ''}" id="mFree">${S.freeMats ? 'Unlimited materials and money: on' : 'Unlimited materials and money'}</button><button class="mbtn go" id="mClose">Close</button></div>`, () => {
+    $('mClose').onclick = closeModal; $('mFree').onclick = () => { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fiber and money' : 'Back to normal'); info(); }; $('mReset').onclick = () => { const b = $('mReset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe'; return; } localStorage.removeItem(SAVE); location.reload(); };
   });
 }
 
