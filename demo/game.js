@@ -161,8 +161,7 @@ const debAt = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return null; c
 const inR = (x, y, [a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h;
 const penFence = k => { const st = SITES[k], P = st.pen, out = new Set(); for (let x = P.x0; x <= P.x1; x++) for (const y of [P.y0, P.y1]) out.add(x + ',' + y);
   for (let y = P.y0; y <= P.y1; y++) for (const x of [P.x0, P.x1]) out.add(x + ',' + y); for (const [x, y] of st.gate) out.delete(x + ',' + y);
-  // the building's own front wall closes the pen where they meet
-  for (let x = st.x; x < st.x + st.w; x++) out.delete(x + ',' + (st.y + st.h)); return out; };
+  return out; };
 const PEN_FENCE = { coop: penFence('coop'), barn: penFence('barn') };
 const fenceAt = (x, y) => !!(S.fences[x + ',' + y] || Object.keys(SITES).some(k => S[k] && S[k].built && PEN_FENCE[k].has(x + ',' + y)));
 function dynBlock(x, y) {
@@ -344,7 +343,7 @@ class Farm extends Phaser.Scene {
   }
   canPlace(fx, fy, it) {
     if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy] || (fx >= MEADOW.x0 && fy >= MEADOW.y0)) return false;
-    if (Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 12)) < 10 || this.animals.some(b => Math.hypot(b.x - fx * T - 8, b.y - fy * T - 12) < 12)) return false;
+    if (this.animals.some(b => Math.hypot(b.x - fx * T - 8, b.y - fy * T - 12) < 12)) return false;
     return !it.water || nearWater(fx, fy);
   }
   // the old game's target preview: the tile you'll act on, green when it will work and red when it won't
@@ -386,7 +385,7 @@ class Farm extends Phaser.Scene {
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fy === STAND.y + 1 && fx >= STAND.x && fx <= STAND.x + 2) return openShop();
     if (this.useFarm(fx, fy, tool)) return;
-    if (Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
+    if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
     if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); this.pop(fx, fy, { [s.c.t]: 1 }); toast('+1 ' + CROPS[s.c.t].name); s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
@@ -622,7 +621,7 @@ const stick = { x: 0, y: 0, id: null };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; });
   tap('atk', () => scene.attack()); tap('dodge', () => scene.dodge());
   tap('run', () => { const b = scene.battle; if (b && !b.ending) { b.foe.cool = 5; b.foe.act = null; scene.endBattle('Got away safely'); } });
-  $('bInfo').addEventListener('click', info); $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft);
+  $('bInfo').addEventListener('click', info); $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('bMon').addEventListener('click', () => { if (!scene.battle) monMenu(); });
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -730,12 +729,12 @@ function openBag() {
 }
 function monMenu() {
   const j = S.mon.job;
-  modal(`<h2>${S.mon.name}</h2><p>Level ${S.mon.lv} Ember Fablemon. ${j ? 'It is working here, warming the crops around it.' : 'It follows you, and fights for you in the meadow.'}</p>
+  modal(`<h2>${S.mon.name}</h2><p>Level ${S.mon.lv} Ember Fablemon. ${j ? 'It is working, warming the crops around it.' : 'It follows you, and fights for you in the meadow. Choose Work here and it will look after the crops around where you are standing.'}</p>
     <p style="font-size:13px;opacity:.8">An Ember Fablemon left to work warms every growing crop in a 7×7 area around it, so they grow faster (half a day extra each day). The area grows when it evolves.</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mJob">${j ? 'Come with me' : 'Work here'}</button></div>`, () => {
     $('mClose').onclick = closeModal;
     $('mJob').onclick = () => { if (j) { S.mon.job = null; toast(S.mon.name + ' is following you again'); }
-      else { S.mon.job = { x: Math.floor(scene.mon.x / T), y: Math.floor((scene.mon.y - 4) / T) }; toast(S.mon.name + ' will warm the crops here'); scene.showArea(); } save(); closeModal(); };
+      else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will warm the crops around this spot'); scene.showArea(); } save(); closeModal(); };
   });
 }
 function nameMon() {
@@ -751,7 +750,7 @@ function info() {
     <p><b>Making things:</b> 🔨 crafts fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
     <p><b>Animals:</b> use the signs by the house to build a coop (west) and a barn (south). Buy hens, cows and hay at the animal stall. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night, and die when their season ends. Rain waters everything for you.</p>
-    <p><b>${S.mon.name}:</b> press USE facing it to give it a job. Walk into a wild Fablemon in the meadow (east) to battle.</p>
+    <p><b>${S.mon.name}:</b> tap 🐾 to give it a job where it's standing; press USE facing it to call it back. Walk into a wild Fablemon in the meadow (east) to battle.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
     <div class="row" style="justify-content:space-between"><button class="mbtn" id="mReset">Start over</button><button class="mbtn go" id="mClose">Close</button></div>`, () => {
     $('mClose').onclick = closeModal; $('mReset').onclick = () => { const b = $('mReset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe'; return; } localStorage.removeItem(SAVE); location.reload(); };
@@ -776,13 +775,19 @@ Object.assign(Farm.prototype, {
       im.on('destroy', () => b.destroy()); }
     this.objSpr[k] = im;
   },
+  // a vertical run uses the right-hand posts when the run turns west at either end (the right side of a pen)
+  fenceRightSide(all, x, y) {
+    const has = (i, j) => all.has(i + ',' + j);
+    let j = y; while (has(x, j - 1)) j--; if (has(x - 1, j) && !has(x + 1, j)) return true; if (has(x + 1, j)) return false;
+    j = y; while (has(x, j + 1)) j++; return has(x - 1, j) && !has(x + 1, j);
+  },
   drawFences() {
     for (const f of this.fenceSpr) f.destroy(); this.fenceSpr = [];
     const all = new Set(Object.keys(S.fences)); for (const id of Object.keys(SITES)) if (S[id] && S[id].built) for (const k of PEN_FENCE[id]) all.add(k);
     for (const k of all) { const [x, y] = k.split(',').map(Number), N = all.has(x + ',' + (y - 1)), Sd = all.has(x + ',' + (y + 1)), E = all.has((x + 1) + ',' + y), Wd = all.has((x - 1) + ',' + y);
       let t = [9, 1];
       if (Sd && E && !N && !Wd) t = [8, 1]; else if (Sd && Wd && !N && !E) t = [10, 1]; else if (N && E && !Sd && !Wd) t = [8, 3]; else if (N && Wd && !Sd && !E) t = [10, 3];
-      else if ((N || Sd) && !E && !Wd) t = [8, 2]; else if (!N && !Sd && !E && !Wd) t = [11, 3];
+      else if ((N || Sd) && !E && !Wd) t = [this.fenceRightSide(all, x, y) ? 10 : 8, 2]; else if (!N && !Sd && !E && !Wd) t = [11, 3];
       this.fenceSpr.push(this.add.image(x * T + 8, (y + 1) * T, 'fences', t[1] * 32 + t[0]).setOrigin(.5, 1).setDepth((y + 1) * T - 3)); }
   },
   drawSites() {
