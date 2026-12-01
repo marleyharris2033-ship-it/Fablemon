@@ -1,6 +1,6 @@
 // Fablemon: Wild Roots — the starting farm in the Modern Farm art direction (rebuild, 30 Nov 2026).
 // Rules carried over from the original game: 6am start, 0.7s per game minute, pass out at 2am (wake on 75% energy),
-// 270 energy with 2 per tool swing (scythe free), 28-day seasons, crops grow one day per watered night and die out of
+// 270 energy with 2 per tool swing (scythe free), no seasons (crops grow all year), crops grow one day per watered night, and
 // season, the watering can holds 40 and refills at water, the shipping bin pays the next morning, debris HP and drops,
 // Ember Fablemon warm crops in their 7x7 work area (half a day of extra growth per day). Built by tools/demo/build_demo.py.
 'use strict';
@@ -10,28 +10,24 @@ const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
 const DPR = () => { let d = Math.max(1, Math.min(3, Math.round(window.devicePixelRatio || 1))); while (d > 1 && innerWidth * innerHeight * d * d > 6e6) d--; return d; };
 const rnd = (a, b) => a + Math.random() * (b - a);
-const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'], WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const seasonIdx = d => Math.floor((d - 1) / 28) % 4;
-// the original game's weather: the first day of a season is always fair; winter snows; summer storms
+const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// no seasons (1 Dec 2026): every crop grows all year. Weather: the first day is fair, then sun, rain and the odd storm
 function rollWeather(day) {
-  const si = seasonIdx(day), dom = (day - 1) % 28 + 1, r = Math.random();
-  if (dom === 1) return 'sun';
-  if (si === 3) return r < .3 ? 'snow' : 'sun';
-  if (si === 1) return r < .1 ? 'storm' : r < .2 ? 'rain' : 'sun';
-  return r < .22 ? 'rain' : 'sun';
+  const r = Math.random(); if (day <= 1) return 'sun';
+  return r < .06 ? 'storm' : r < .22 ? 'rain' : 'sun';
 }
 const WX = { sun: { icon: '☀', name: 'Sunny' }, rain: { icon: '🌧', name: 'Rain' }, storm: { icon: '⛈', name: 'Storm' }, snow: { icon: '❄', name: 'Snow' } };
 const isWet = w => w === 'rain' || w === 'storm';
-// crop: growth sheet row, days, seasons, seed price, sell price (the original game's numbers)
+// crop: growth sheet row, days, seed price, sell price (the original game's numbers)
 const CROPS = {
-  turnip: { row: 0, name: 'Turnip', days: 4, seasons: [0], seed: 20, sell: 45 },
-  carrot: { row: 1, name: 'Carrot', days: 5, seasons: [0], seed: 35, sell: 80 },
-  tomato: { row: 2, name: 'Tomato', days: 7, seasons: [1], seed: 50, sell: 125 },
-  corn: { row: 3, name: 'Corn', days: 10, seasons: [1, 2], seed: 80, sell: 220 },
-  pumpkin: { row: 4, name: 'Pumpkin', days: 10, seasons: [2], seed: 100, sell: 380 },
-  potato: { row: 5, name: 'Potato', days: 6, seasons: [0], seed: 50, sell: 110, sf: [0, 1, 3, 4] },
-  cabbage: { row: 6, name: 'Cabbage', days: 8, seasons: [0, 2], seed: 60, sell: 160, sf: [0, 1, 3, 4] },
-  strawberry: { row: 7, name: 'Strawberry', days: 8, seasons: [0], seed: 100, sell: 240, sf: [0, 1, 3, 4] },
+  turnip: { row: 0, name: 'Turnip', days: 4, seed: 20, sell: 45 },
+  carrot: { row: 1, name: 'Carrot', days: 5, seed: 35, sell: 80 },
+  tomato: { row: 2, name: 'Tomato', days: 7, seed: 50, sell: 125 },
+  corn: { row: 3, name: 'Corn', days: 10, seed: 80, sell: 220 },
+  pumpkin: { row: 4, name: 'Pumpkin', days: 10, seed: 100, sell: 380 },
+  potato: { row: 5, name: 'Potato', days: 6, seed: 50, sell: 110, sf: [0, 1, 3, 4] },
+  cabbage: { row: 6, name: 'Cabbage', days: 8, seed: 60, sell: 160, sf: [0, 1, 3, 4] },
+  strawberry: { row: 7, name: 'Strawberry', days: 8, seed: 100, sell: 240, sf: [0, 1, 3, 4] },
 };
 // every item, with the original game's sell prices (placeables have no sell price and can't be shipped)
 const ITEMS = {
@@ -81,7 +77,7 @@ const ITEMS = {
   pine_sapling: { name: 'Pine Sapling', icon: 'sap_pine', place: 'obj', grows: 'pine', desc: 'Plant it on grass. Grows into a pine tree in 7 days.' },
 };
 for (const [k, c] of Object.entries(CROPS)) { ITEMS[k] = { name: c.name, sell: c.sell, icon: 'i_' + k, desc: `Sells for ${c.sell}g.` };
-  ITEMS['seed_' + k] = { name: c.name + ' Seeds', icon: 'i_s_' + k, seed: k, desc: `Plant on dug soil in ${c.seasons.map(s => SEASONS[s]).join(' or ')}. Ready in ${c.days} days.` }; }
+  ITEMS['seed_' + k] = { name: c.name + ' Seeds', icon: 'i_s_' + k, seed: k, desc: `Plant on dug soil. Ready in ${c.days} days.` }; }
 Object.assign(ITEMS, {
   hoe: { name: 'Hoe', icon: 'i_shovel', tool: 1, desc: 'Digs grass into soil for planting.' },
   can: { name: 'Watering Can', icon: 'i_can', tool: 1, desc: 'Waters dug soil. Holds 40; fill it at the pond or the well.' },
@@ -469,7 +465,7 @@ class Farm extends Phaser.Scene {
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
-      else if (k === 'farmer') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
+      else if (k === 'farmer' || k === 'npc_guide') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
@@ -498,6 +494,7 @@ class Farm extends Phaser.Scene {
     this.mspr = this.monSprite();
     if (S.mon.down) { this.mspr.setAlpha(.5); this.time.delayedCall(30000, () => { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * .3)); this.mspr.setAlpha(1); ui(); }); }
     this.wilds = []; for (let i = 0; i < 9; i++) this.spawnWild();
+    if (!S.named) this.mspr.setVisible(false);
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
     this.rainG = this.add.graphics().setScrollFactor(0).setDepth(9001); this.drops = Array.from({ length: 70 }, () => [Math.random() * 1.2, Math.random()]);
     this.cam = this.cameras.main; this.cam.setBounds(0, 0, W * T, H * T); this.cam.setRoundPixels(true);
@@ -511,8 +508,8 @@ class Farm extends Phaser.Scene {
       if (ev.key === 'j' || ev.key === 'J') this.attack();
     });
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light();
-    if (window._morning) showMorning(this);
-    else if (!S.named) nameMon(); else toast(dateStr());
+    this.startGuide();
+    if (window._morning) showMorning(this); else if (S.intro === 'done') toast(dateStr());
   }
   applyZoom() { const w = this.scale.width, h = this.scale.height; this.cam.setZoom(Math.max(1, Math.round(Math.min(w, h) / (T * 13)))); this.night.setSize(w, h); }
 
@@ -557,7 +554,8 @@ class Farm extends Phaser.Scene {
     const fr = (row, dir, n) => Array.from({ length: n }, (_, i) => ({ key: 'farmer', frame: row * 56 + DIR[dir] * n + i }));
     for (const d of Object.keys(DIR)) {
       A.create({ key: 'f_idle_' + d, frames: fr(1, d, 6), frameRate: 6, repeat: -1 });
-      A.create({ key: 'f_walk_' + d, frames: fr(2, d, 6), frameRate: 10, repeat: -1 });
+      A.create({ key: 'f_walk_' + d, frames: fr(2, d, 6), frameRate: 13, repeat: -1 });
+      if (!A.exists('g_idle_' + d)) { A.create({ key: 'g_idle_' + d, frames: fr(1, d, 6).map(f => ({ ...f, key: 'npc_guide' })), frameRate: 6, repeat: -1 }); A.create({ key: 'g_walk_' + d, frames: fr(2, d, 6).map(f => ({ ...f, key: 'npc_guide' })), frameRate: 11, repeat: -1 }); }
       A.create({ key: 'f_pick_' + d, frames: fr(3, d, 9), frameRate: 20, repeat: 0 });
       A.create({ key: 'f_dig_' + d, frames: fr(5, d, 9), frameRate: 17, repeat: 0 });
       A.create({ key: 'f_water_' + d, frames: fr(7, d, 14), frameRate: 24, repeat: 0 });
@@ -614,6 +612,42 @@ class Farm extends Phaser.Scene {
     const so = { down: [6, 18, 25, 26], up: [0, 16, 16, 24], left: [-4, 18, 10, 26], right: [4, 18, 21, 26] }[d];
     put(G.shield, S.equip.hand && `hg_${S.equip.hand}_${d}`, left + ax + so[0] - so[2], top + ay + so[1] - so[3], .03);
   }
+  // ---------- Hollis (stand-in art): meets you, gives you your Fablemon, explains things, shows you the Rootgate and the town ground ----------
+  startGuide() {
+    if (!S.intro) S.intro = S.named ? 'done' : 'start';
+    const at = S.intro === 'done' ? GUIDE.camp : S.intro === 'start' ? [DOOR.x + .5, O.y + 19.5] : S.intro === 'tree' ? [this.p.tx + 1.5, this.p.ty + 1.5] : [ROOTGATE.door[0] + .5, PLAZA.y + PLAZA.h + .5];
+    const g = this.guide = { x: at[0] * T, y: at[1] * T, dir: S.intro === 'done' ? 'down' : 'up', path: [], wait: false, then: null };
+    g.spr = this.add.sprite(g.x, g.y, 'npc_guide', 75).setOrigin(.5, 1);
+    g.tag = this.add.text(g.x, g.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999).setVisible(false);
+    if (S.intro === 'start') this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => nameMon(() => { this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y; this.guideTalk(GUIDE.basics, () => this.guideToTree()); })));
+    else if (S.intro === 'tree') this.guideToTree(); else if (S.intro === 'town') this.guideToTown();
+  }
+  guideToTree() { S.intro = 'tree'; save(); toast('Follow Hollis to the Rootgate', 2400);
+    this.guideWalk([[DOOR.x + .5, O.y + 19], [72, O.y + 19], [72, PLAZA.y + PLAZA.h + 1], [ROOTGATE.door[0] + .5, ROOTGATE.door[1] + 3]], () => this.guideTalk(GUIDE.tree, () => this.guideToTown()), true); }
+  guideToTown() { S.intro = 'town'; save(); toast('Follow Hollis to the town ground', 2400);
+    this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, 61], [90, 61], [97, 56]], () => this.guideTalk(GUIDE.town, () => { S.intro = 'done'; save(); toast('Hollis heads back to his camp'); this.guideWalk([[90, 61], [72, 61], GUIDE.camp], null); }), true); }
+  // walk along points (tile units); when follow is set, wait whenever you fall behind, and only talk once you've caught up
+  guideWalk(pts, then, follow) { const g = this.guide; g.path = pts.map(([x, y]) => [x * T, y * T]); g.then = then; g.follow = !!follow; }
+  guideTalk(lines, done) { const g = this.guide; g.dir = this.dirOf(this.p.x - g.x, this.p.y - g.y, g.dir);
+    let i = 0; const show = () => modal(`<h2>Hollis</h2>${lines[i].map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">${i < lines.length - 1 ? 'Next' : 'OK'}</button></div>`, () => {
+      $('mNext').onclick = () => { if (i >= lines.length) return; i++; if (i < lines.length) show(); else { closeModal(); $('mbox').innerHTML = ''; if (done) done(); } }; });
+    show(); }
+  guideUpdate(dt) {
+    const g = this.guide; if (!g) return; const p = this.p, far = Math.hypot(p.x - g.x, p.y - g.y);
+    g.tag.setVisible(S.intro !== 'done' && (!g.path.length || g.wait)).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
+    if (g.path.length && !modalOpen()) {
+      g.wait = g.follow && far > 6 * T;
+      if (!g.wait) { const [tx, ty] = g.path[0], dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy), st = Math.min(d, 84 * dt);
+        if (d > .5) { g.x += dx / d * st; g.y += dy / d * st; g.dir = this.dirOf(dx, dy, g.dir); g.spr.play('g_walk_' + g.dir, true); } else { g.path.shift(); if (!g.path.length && !g.then) g.dir = 'down'; } }
+      else { g.dir = this.dirOf(p.x - g.x, p.y - g.y, g.dir); g.spr.play('g_idle_' + g.dir, true); }
+      if (!g.path.length && g.then) { if (!g.follow || far < 3.5 * T) { const f = g.then; g.then = null; f(); } else g.path.push([g.x, g.y]); }
+    } else if (!g.path.length && g.then && !modalOpen() && (!g.follow || far < 3.5 * T)) { const f = g.then; g.then = null; f(); }
+    else if (!g.path.length) g.spr.play('g_idle_' + g.dir, true);
+    g.spr.setPosition(Math.round(g.x), Math.round(g.y) + 1).setDepth(g.y);
+    const a = (GEAR.npc_guide || [])[+g.spr.frame.name];   // his leather cap
+    if (!g.cap) g.cap = this.add.image(0, 0, 'hg_leather_cap_down').setOrigin(0);
+    if (a) g.cap.setTexture('hg_leather_cap_' + a[2]).setPosition(g.spr.x - 24 + a[0] - 16, g.spr.y - 64 + a[1] - 14).setDepth(g.y + .04).setVisible(true); else g.cap.setVisible(false);
+  }
   monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
   // play a 4-frame combat effect from the effects sheet
   fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('animationcomplete', () => o.destroy()); return o; }
@@ -657,7 +691,7 @@ class Farm extends Phaser.Scene {
       const nx = p.tx + dx, ny = p.ty + dy;
       if (!this.passable(nx, ny) || (dx && dy && (!this.passable(p.tx + dx, p.ty) || !this.passable(p.tx, p.ty + dy)))) continue;
       p.dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'; if (dx && dy) p.dir = want;
-      p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 72 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) }; p.tx = nx; p.ty = ny; return true;
+      p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 96 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) }; p.tx = nx; p.ty = ny; return true;
     }
     p.dir = want; if (!p.step && this.bump) this.bump(p.tx + DV[want][0], p.ty + DV[want][1]); return false;
   }
@@ -681,7 +715,7 @@ class Farm extends Phaser.Scene {
     const [x, y] = this.front(p), k = x + ',' + y, s = S.soil[k], d = debAt(x, y); let ok = null;
     if (it.place) { ok = this.canPlace(x, y, it); if (it.place === 'obj' || it.place === 'gate') this.ghostImg.setTexture(it.place === 'gate' ? 'gate_c' : OBJ_TEX[h.id]).setPosition(x * T + (it.w || 1) * 8, (y + 1) * T).setVisible(true);
       if (h.id === 'sprinkler') this.sprinkRect.setPosition((x - 1) * T, (y - 1) * T).setVisible(true); }
-    else if (it.seed) ok = !!s && !s.c && CROPS[it.seed].seasons.includes(seasonIdx(S.day));
+    else if (it.seed) ok = !!s && !s.c;
     else if (h.id === 'fertiliser') ok = !!s && !s.fert;
     else if (h.id === 'hoe') ok = !s && !blocked(x, y) && !ter[y][x] && !inWild(x, y);
     else if (h.id === 'can') ok = !!s || (ter[y] && ter[y][x] === 2) || (y === WELL.y + 1 && x >= WELL.x && x <= WELL.x + 2);
@@ -713,6 +747,7 @@ class Farm extends Phaser.Scene {
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fy === STAND.y + 1 && fx >= STAND.x && fx <= STAND.x + 2) return openShop();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
+    if (this.guide && S.intro === 'done' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) return askHollis(this);
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
     if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); this.pop(fx, fy, { [s.c.t]: 1 }); toast('+1 ' + CROPS[s.c.t].name); s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
@@ -742,7 +777,6 @@ class Farm extends Phaser.Scene {
       if (!s) return toast('Dig the soil with your hoe first');
       if (s.c) return toast('Something is already growing here');
       
-      if (!CROPS[c].seasons.includes(seasonIdx(S.day))) return toast(CROPS[c].name + ' won\'t grow in ' + SEASONS[seasonIdx(S.day)]);
       return this.act('pick', 0, () => { invRemove('seed_' + c, 1); s.c = { t: c, g: s.fert ? 1 : 0 }; s.fert = 0; this.drawSoil(k); ui(); save(); });
     }
     if (tool === 'hand' || tool === 'item') return h ? toast(ITEMS[h.id].desc || itemName(h.id)) : null;
@@ -771,15 +805,13 @@ class Farm extends Phaser.Scene {
     ui(); save();
   }
   newDay(passedOut) {
-    const prevSeason = seasonIdx(S.day);
     let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid;
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
-    const si = seasonIdx(S.day), newSeason = si !== prevSeason; let died = 0;
+    const newSeason = false; let died = 0;
     for (const s of Object.values(S.soil)) {
       if (s.c && s.w && !cropRipe(s.c)) { s.c.g++;
         if (s.heat && !cropRipe(s.c)) { s.c.warm = (s.c.warm || 0) + .5; if (s.c.warm >= 1) { s.c.g++; s.c.warm -= 1; } } }
       s.heat = 0; s.w = false;
-      if (newSeason && s.c && !CROPS[s.c.t].seasons.includes(si)) { s.c = null; died++; }
     }
     S.weather = S.tomorrow || rollWeather(S.day); S.tomorrow = rollWeather(S.day + 1); S.rain = isWet(S.weather); if (S.rain) for (const s of Object.values(S.soil)) s.w = true;
     // Ember helper: warms the growing crops in its work area (7x7 for a first form); the warmth counts at the next night
@@ -789,8 +821,8 @@ class Farm extends Phaser.Scene {
         if (ty === 'Ember') { if (s && s.c && !cropRipe(s.c)) { s.heat = 1; n++; } }
         else if (ty === 'Tide') { if (s && !s.w) { s.w = true; n++; } }
         else if (ty === 'Leaf') {
-          if (s && !s.c) { const c = chests.find(o => Object.keys(o.items || {}).some(id => ITEMS[id] && ITEMS[id].seed && CROPS[ITEMS[id].seed].seasons.includes(si) && o.items[id] > 0));
-            if (c) { const id = Object.keys(c.items).find(id => ITEMS[id] && ITEMS[id].seed && CROPS[ITEMS[id].seed].seasons.includes(si) && c.items[id] > 0); c.items[id]--; if (!c.items[id]) delete c.items[id]; s.c = { t: ITEMS[id].seed, g: 0 }; n++; } }
+          if (s && !s.c) { const c = chests.find(o => Object.keys(o.items || {}).some(id => ITEMS[id] && ITEMS[id].seed && o.items[id] > 0));
+            if (c) { const id = Object.keys(c.items).find(id => ITEMS[id] && ITEMS[id].seed && c.items[id] > 0); c.items[id]--; if (!c.items[id]) delete c.items[id]; s.c = { t: ITEMS[id].seed, g: 0 }; n++; } }
           const di = occ[j] && occ[j][i]; if (di >= 0 && !DEB[di].gone && DEB[di].k === 'weeds') { DEB[di].gone = true; if (DEB[di].spr) { DEB[di].spr.destroy(); DEB[di].spr = null; } if (DEB[di].extra) S.extra = S.extra.filter(([a, b]) => a !== i || b !== j); else S.cleared[i + ',' + j] = 'gone'; n++; } } }
       S.mon.jobXP = (S.mon.jobXP || 0) + Math.min(n, 10); }
     farmNight();
@@ -801,9 +833,9 @@ class Farm extends Phaser.Scene {
     const openAt = (x, y) => !(blocked(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y] || (occ[y][x] >= 0 && !DEB[occ[y][x]].gone));
     const spot = (near) => { for (let t = 0; t < 300; t++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (!openAt(x, y)) continue; if (near && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => ter[y + b] && ter[y + b][x + a] === 2)) continue; return [x, y]; } };
     if (S.extra.filter(e => ROCKS[e[2]]).length < 6) for (let i = 0; i < 2; i++) { let r = Math.random(), k = 'copper_rock'; for (const [rk, v] of Object.entries(ROCKS)) if ((r -= v[2]) <= 0) { k = rk; break; } const sp = spot(); if (sp) S.extra.push([...sp, k]); }
-    { const si = seasonIdx(S.day); if (S.extra.filter(e => e[2] && DEBRIS[e[2]] && DEBRIS[e[2]].forage).length < 10) for (let i = 0; i < 3; i++) {
-        const L = Object.entries(FORAGE).filter(([, f]) => f[3].includes(si) && (!f[4] || Math.random() < f[4])), pick = L[Math.floor(Math.random() * L.length)]; if (!pick) continue;
-        const sp = spot(!!pick[1][5]); if (sp) S.extra.push([...sp, Math.random() < .2 && si === 1 ? 'hearthberry_bush' : 'f_' + pick[0]]); } }
+    { if (S.extra.filter(e => e[2] && DEBRIS[e[2]] && DEBRIS[e[2]].forage).length < 10) for (let i = 0; i < 3; i++) {
+        const L = Object.entries(FORAGE).filter(([, f]) => !f[4] || Math.random() < f[4]), pick = L[Math.floor(Math.random() * L.length)]; if (!pick) continue;
+        const sp = spot(!!pick[1][5]); if (sp) S.extra.push([...sp, Math.random() < .08 ? 'hearthberry_bush' : 'f_' + pick[0]]); } }
     save();
     return [paid, died, newSeason];
   }
@@ -889,13 +921,13 @@ class Farm extends Phaser.Scene {
       const last = this.trail[this.trail.length - 1];
       if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
       if (S.mon.job) this.workMon(dt);
-      else if (!this.monFight(dt)) this.followMon(dt);
+      else if (!S.named) {} else if (!this.monFight(dt)) this.followMon(dt);
       this.combat(dt);
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
     if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
-    this.placeAll();
+    this.guideUpdate(dt); this.placeAll();
   }
   followMon(dt) {
     // walk the farmer's own path and stay about 22px behind it, so it never lands on top of the farmer
@@ -905,7 +937,7 @@ class Farm extends Phaser.Scene {
     for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 22) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
     if (acc < 22) { tx = m.x; ty = m.y; }
     const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
-    if (d > .6) { const st = Math.min(d, (d > 8 ? 95 : 72) * dt); m.x += dx / d * st; m.y += dy / d * st;
+    if (d > .6) { const st = Math.min(d, (d > 8 ? 125 : 96) * dt); m.x += dx / d * st; m.y += dy / d * st;
       if (d > 1.5) m.dir = this.dirOf(dx, dy, m.dir); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
     else this.idleMon(m, this.mspr);
   }
@@ -984,7 +1016,7 @@ function stickVec(sc) {
 // ---------- UI ----------
 let toastT;
 function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
-function dateStr() { const d = S.day - 1; return `${WEEK[d % 7]} ${d % 28 + 1} ${SEASONS[seasonIdx(S.day)]}, Year ${Math.floor(d / 112) + 1}`; }
+function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
 function slotHTML(i, sl, cls = '') {
@@ -1033,10 +1065,9 @@ function openBin() {
   });
 }
 function openShop() {
-  const si = seasonIdx(S.day);
-  const rows = Object.entries(CROPS).map(([c, d]) => { const ok = d.seasons.includes(si);
-    return `<div class="row shop"><img src="${ASSETS['i_s_' + c]}"><span>${d.name} seeds<br><small>${d.seasons.map(s => SEASONS[s]).join(' & ')}. Ready in ${d.days} days. Sells for ${d.sell}g.</small></span><button class="mbtn" data-buy="${c}" ${ok ? '' : 'disabled'}>${d.seed}g</button></div>`; }).join('');
-  modal(`<h2>Seed stall</h2><p>You have ${S.gold.toLocaleString()}g. Seeds are only sold in their season.</p>${rows}${closeBtn}`, () => {
+  const rows = Object.entries(CROPS).map(([c, d]) => { const ok = true;
+    return `<div class="row shop"><img src="${ASSETS['i_s_' + c]}"><span>${d.name} seeds<br><small>Ready in ${d.days} days. Sells for ${d.sell}g.</small></span><button class="mbtn" data-buy="${c}" ${ok ? '' : 'disabled'}>${d.seed}g</button></div>`; }).join('');
+  modal(`<h2>Seed stall</h2><p>You have ${S.gold.toLocaleString()}g. Everything grows all year round.</p>${rows}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const c = b.dataset.buy, d = CROPS[c]; if (S.gold < d.seed) return toast('Not enough gold'); if (!invRoom('seed_' + c)) return toast('Your backpack is full!'); S.gold -= d.seed; addItem('seed_' + c, 1); save(); ui(); openShop(); };
   });
@@ -1141,19 +1172,53 @@ function monMenu() {
       else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will work around this spot: ' + JOBS[SPECIES[monSp()].type].name); scene.showArea && scene.showArea(); } save(); closeModal(); };
   });
 }
-function nameMon() {
+function nameMon(done) {
   const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
     return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
-  modal(`<h2>Welcome to your farm</h2><p>The old farm is overgrown, but it's yours now. Three young Fablemon are waiting by the gate. Which one comes home with you?</p>
+  modal(`<h2>Choose your partner</h2><p>Three young Fablemon peek out from behind Hollis. Which one comes home with you?</p>
     <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
     <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>
     <p>What will you call it?</p>
-    <input class="name" id="mName" maxlength="12" value="${S.mon.name}"><p style="font-size:13px;opacity:.8">Clear the land with your tools, dig and plant, water every day, then sleep. Sell in the shipping bin by the house, and buy seeds at the trader's stall down the valley road.</p>
+    <input class="name" id="mName" maxlength="12" value="${S.mon.name}">
     <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mGo">Start</button></div>`, () => {
-    for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'emberkin'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(); };
-    $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save(); closeModal(); toast(dateStr()); };
+    for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'emberkin'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(done); };
+    $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save(); closeModal(); if (done) done(); else toast(dateStr()); };
   });
 }
+const GUIDE = {
+  camp: [73.5, 93.5],
+  hello: [
+    ["There you are! I'm Hollis. I was the keeper of the Rootgate, the great tree at the top of this valley. These days there's not much left to keep."],
+    ["This valley used to be full of life. Folk travelled through the Rootgate to lands far away: fire mountains, drowned ruins, wild jungle. They came home with all sorts.",
+     "Then one night the tree went dark. Everyone who was out there never came back, and the rest of the town drifted away. Their Fablemon went with them, or wandered off into the wild."],
+    ["Last week the old tree started glowing again. The same week this farm got a new owner. I don't believe in coincidences.",
+     "You'll not manage out there on your own, though. Three little ones were left behind when their families went through the gate, and I've been minding them."],
+  ],
+  basics: [
+    ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job with 🐾. Fablemon only work the farm, mind. The shops will need people."],
+    ["The farm keeps you going. Dig soil with the hoe, plant seeds, water them, and they grow overnight. Put anything you want to sell in the bin by your house and you're paid in the morning. The trader down the road sells seeds and animals."],
+    ["Clear the land for wood, stone and fibre, and make what you need with 🔨: tools, fences, machines, weapons and armour.",
+     "Fight with whatever's in your hand. You and your Fablemon both get stronger as you level up: spend your points with ⚔ and 🐾. Everything you carry is in your bag, 🎒, and you can put armour on from there."],
+    ["Get to bed before 2am, or you'll keel over wherever you're stood. Right. Come with me, there's something you need to see."],
+  ],
+  tree: [
+    ["This is the Rootgate. Its roots run under the whole world, and that hollow at its foot is the way through to the other lands."],
+    ["Every trip takes you somewhere different, and once you're in, it's never the same twice: new rooms every time. You'll find loot and materials out there, and Fablemon and people who never made it home. Bring them back."],
+    ["It's still waking up, though. It's not steady enough to cross yet. Use the time: get some gear, stock up on food, and grow strong with your partner. One more thing to show you."],
+  ],
+  town: [
+    ["This is where the town stood. It's all grass and stones now, but there's room for everything here."],
+    ["Everyone you bring home will need somewhere to live and work. Build them homes and shops here, out of whatever you find out there: timber, stone, ore and rarer things besides.",
+     "The bigger the town grows, the more it can do for you, and the further you'll be able to go."],
+    ["That's the lot. I'll be at my camp by the trader down the road if you need me. Welcome to the valley."],
+  ],
+  help: { farm: 'basics', fight: 'basics', tree: 'tree', town: 'town' },
+};
+function askHollis(sc) {
+  modal(`<h2>Hollis</h2><p>"Need something?"</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="basics">The farm and fighting</button><button class="mbtn" data-h="tree">The Rootgate</button><button class="mbtn" data-h="town">The town</button></div>${closeBtn}`, () => {
+    $('mClose').onclick = closeModal; for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => sc.guideTalk(GUIDE[b.dataset.h].slice(b.dataset.h === 'basics' ? 1 : 0, b.dataset.h === 'basics' ? 3 : undefined)); });
+}
+window.skipIntro = () => { S.named = true; S.intro = 'done'; closeModal(); if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
 function openRootgate() {
   modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p>
     <p>One day this is how you'll travel: each journey takes you to a different land, every room of it new, full of loot, materials and Fablemon to rescue.</p>
@@ -1180,7 +1245,7 @@ for (const [id, it] of Object.entries(ITEMS)) if (it.place === 'obj' && !OBJ_TEX
 const objW = t => ITEMS[t].w || 1;
 const objAt = k => { const o = S.objs[k]; return o && o.part ? [o.part, S.objs[o.part]] : [k, o]; };
 const nearWater = (x, y) => { for (let j = y - 2; j <= y + 2; j++) for (let i = x - 2; i <= x + 2; i++) if (ter[j] && ter[j][i] === 2) return true; return false; };
-const FISH_ROLL = () => { const si = seasonIdx(S.day), L = Object.entries(FISH).filter(([, f]) => !f[3] || f[3].includes(si)); let r = Math.random() * L.reduce((a, f) => a + f[1][2], 0); for (const [id, f] of L) if ((r -= f[2]) <= 0) return id; return 'minnow'; };
+const FISH_ROLL = () => { const L = Object.entries(FISH); let r = Math.random() * L.reduce((a, f) => a + f[1][2], 0); for (const [id, f] of L) if ((r -= f[2]) <= 0) return id; return 'minnow'; };
 const myAnimals = k => S.animals.filter(a => LV[a.kind].home === k);
 const hearts = a => Math.floor((a.love || 0) / 200);
 const love = (a, n) => { a.love = Math.max(0, Math.min(1000, (a.love || 0) + n)); };
@@ -1351,7 +1416,7 @@ function farmNight() {
     if (o.t === 'trough' && o.food > 0 && !S.mon.away) { o.food--; S.mon.bond = Math.min(1000, (S.mon.bond || 0) + 10); }
     if (o.t === 'fishing_hut') { o.fish = o.fish || {}; if (Object.values(o.fish).reduce((a, b) => a + b, 0) < 8) { const f = FISH_ROLL(); o.fish[f] = (o.fish[f] || 0) + 1; } }
   }
-  const wx0 = S.weather, wasWinter = seasonIdx(yday) === 3;
+  const wx0 = S.weather, wasWinter = false;
   for (const id of Object.keys(SITES)) { const h = S[id]; if (!h || !h.built) continue;
     const grazed = h.open && !isWet(wx0) && wx0 !== 'snow' && !wasWinter;
     for (const a of myAnimals(id)) {
@@ -1438,7 +1503,7 @@ function openAnimalCard(a) {
 function openSiteDoor(id) {
   const h = S[id], st = SITES[id];
   modal(`<h2>${st.name}</h2><p>${myAnimals(id).length}/${siteCap(id)} animals. Manger: ${h.hay || 0}/${siteCap(id) * 5}.</p>
-    <p style="font-size:13px">${h.open ? 'The little door is open: on fine days (not in winter) your animals graze in the pen, and grazing feeds them for free.' : 'The little door is shut, so your animals eat from the manger.'}</p>
+    <p style="font-size:13px">${h.open ? 'The little door is open: on fine days your animals graze in the pen, and grazing feeds them for free.' : 'The little door is shut, so your animals eat from the manger.'}</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mDoor">${h.open ? 'Close the little door' : 'Open the little door'}</button></div>`, () => {
     $('mClose').onclick = closeModal; $('mDoor').onclick = () => { h.open = !h.open; save(); closeModal(); toast(h.open ? 'Door open. They graze on fine days.' : "Door shut. They'll eat from the manger."); };
   });
@@ -1873,19 +1938,11 @@ class House extends Farm {
 function openFurnChest(f) { f.items = f.items || {}; openChest(f); }
 function forecastText() {
   const w = S.tomorrow || 'sun', lines = { sun: "Clear skies and plenty of sunshine. Don't forget to water your crops!", rain: 'Rain is rolling in. Your crops will get a good soaking, so leave the watering can at home.', storm: 'Thunderstorms expected. Stay safe out there, though your crops will be watered.', snow: 'Snow is on the way. Bundle up!' };
-  const d = S.day; return `Tomorrow, ${WEEK[d % 7]} ${d % 28 + 1} ${SEASONS[seasonIdx(d + 1)]}: ${WX[w].icon} ${WX[w].name}. ${lines[w]}`;
+  const d = S.day; return `Tomorrow, ${WEEK[d % 7]}, Day ${d + 1}: ${WX[w].icon} ${WX[w].name}. ${lines[w]}`;
 }
-function openCalendar(si0) {
-  const si = si0 == null ? seasonIdx(S.day) : si0, dom = (S.day - 1) % 28 + 1, cur = seasonIdx(S.day);
-  const cells = Array.from({ length: 28 }, (_, i) => { const d = i + 1, today = si === cur && d === dom, tmw = si === seasonIdx(S.day + 1) && d === (S.day % 28) + 1;
-    return `<div style="aspect-ratio:1;background:${today ? '#ffe9a0' : '#fffaea'};border:2px solid ${today ? '#d99a1e' : '#d8c49a'};font-size:11px;padding:1px 2px;position:relative">${d}${tmw ? `<span style="position:absolute;right:1px;bottom:0">${WX[S.tomorrow || 'sun'].icon}</span>` : ''}</div>`; });
-  const crops = Object.values(CROPS).filter(c => c.seasons.includes(si)).map(c => c.name).join(', ') || 'nothing (the fields rest in winter)';
-  modal(`<h2>Calendar</h2><div class="row" style="gap:4px">${SEASONS.map((n, i) => `<button class="mbtn${i === si ? ' go' : ''}" data-s="${i}" style="flex:1;padding:4px 0;font-size:12px">${n}</button>`).join('')}</div>
-    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:10px;text-align:center">${WEEK.map(w => `<b>${w}</b>`).join('')}</div>
-    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">${cells.join('')}</div>
-    <p style="font-size:13px"><b>Today:</b> ${WX[S.weather || 'sun'].icon} ${WX[S.weather || 'sun'].name}. <b>Tomorrow:</b> ${WX[S.tomorrow || 'sun'].icon} ${WX[S.tomorrow || 'sun'].name}.</p>
-    <p style="font-size:13px"><b>${SEASONS[si]} crops:</b> ${crops}.</p>${closeBtn}`, () => {
-    $('mClose').onclick = closeModal; for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => openCalendar(+b.dataset.s); });
+function openCalendar() {   // tap the clock: today and tomorrow (no seasons any more)
+  modal(`<h2>${dateStr()}</h2><p><b>Today:</b> ${WX[S.weather || 'sun'].icon} ${WX[S.weather || 'sun'].name}.</p><p>${forecastText()}</p>
+    <p style="font-size:13px;opacity:.8">There are no seasons in the valley: every crop grows all year round.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
 }
 
 // ---------- boot ----------

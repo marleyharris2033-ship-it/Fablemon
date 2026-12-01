@@ -16,6 +16,7 @@ A['terrain'] = uri(L(f'{P}/1_Terrains_16x16.png'))
 # pickaxe swing: the user's ChatGPT edit of the axe swing, snapped to native pixels (art_private/pilot/pickaxe_native.png)
 A['farmer_mine'] = uri(L(os.path.join(ROOT, 'art_private', 'pilot', 'pickaxe_native.png')))
 A['farmer'] = uri(L(f'{P}/Characters_16x16/Farmer_1_16x16.png').crop((0, 0, 56 * 48, 10 * 64)))
+A['npc_guide'] = uri(L(f'{P}/Characters_16x16/Farmer_2_16x16.png').crop((0, 0, 56 * 48, 3 * 64)))   # stand-in for Hollis
 A['cow'] = uri(L(f'{P}/Animals_16x16/Cows/Cow_16x16.png'))
 A['henW'] = uri(L(f'{P}/Animals_16x16/Chickens_and_Roosters/Chicken_White_16x16.png'))
 A['henB'] = uri(L(f'{P}/Animals_16x16/Chickens_and_Roosters/Chicken_Brown_16x16.png'))
@@ -267,6 +268,10 @@ for piece, which in [('fiber_tunic', 1), ('leather_vest', 1), ('bark_armour', 1)
 hg = Image.open(os.path.join(ROOT, 'art', 'farmer_gear', 'headgear.png')).convert('RGBA')
 for r, item in enumerate(['hair', 'straw_hat', 'leather_cap', 'stone_helm', 'iron_helm', 'flower_crown', 'wooden_shield']):
     for c, d in enumerate(['down', 'left', 'right', 'up']): A[f'hg_{item}_{d}'] = uri(hg.crop((c * 32, r * 32, c * 32 + 32, r * 32 + 32)))
+# Hollis (stand-in): the pack's second farmer with his hat taken off the same way; the game puts a cap on him
+_F1 = FL.F; FL.F = np.asarray(Image.open(f'{P}/Characters_16x16/Farmer_2_16x16.png').convert('RGBA')).astype(np.int16)[:640, :56 * 48]
+gh, gi, _ = FL.build({'npc_guide': (FL.F[:192].copy(), 'pack')}, os.path.join(ROOT, 'tools', 'art', 'gear_matches.json')); FL.F = _F1
+A['npc_guide'] = uri(Image.fromarray(gh['npc_guide'].astype(np.uint8))); ginfo['npc_guide'] = gi['npc_guide']
 A['ui_gear'] = json.dumps(ginfo)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
