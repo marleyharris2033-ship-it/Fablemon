@@ -279,7 +279,7 @@ const ARMOUR = {
 };
 Object.assign(WEAPONS.wooden_club, { anim: 'hammer' }); Object.assign(WEAPONS.hammer, { anim: 'hammer' }); Object.assign(WEAPONS.spear, { anim: 'spear' }); Object.assign(WEAPONS.bow, { anim: 'bow' });
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need }); }
-for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from the ⚔ menu.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
+for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
 CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
 // ---------- mining, foraging, fishing and village decor (batch 2 art, 1 Dec 2026) ----------
 Object.assign(ITEMS, {
@@ -461,7 +461,7 @@ class Farm extends Phaser.Scene {
   constructor(key = 'farm') { super(key); }
   preload() {
     for (const [k, v] of Object.entries(ASSETS)) {
-      if (k.startsWith('ui_')) continue;
+      if (k.startsWith('ui_') || k.startsWith('mk_')) continue;
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
@@ -1005,6 +1005,8 @@ const stick = { x: 0, y: 0, id: null };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; });
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
 
+  for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
+  for (const [b, k] of [['bHero', 'hero'], ['bMon', 'mon'], ['bCraft', 'craft'], ['bInfo', 'gear']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
   $('bInfo').addEventListener('click', info); $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu());
 })();
 function stickVec(sc) {
@@ -1043,7 +1045,7 @@ $('hotbar').addEventListener('pointerdown', e => {
 });
 function battleUi(on) { $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
-const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show');
+const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show');
 function modal(html, wire) { $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
 function fadeThen(mid, after) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid(); setTimeout(() => { f.classList.remove('on'); setTimeout(() => after && after(), 400); }, 150); }, 600); }
@@ -1158,19 +1160,128 @@ function openBag() {
   }
   window._closeBag = closeBag;
 }
+// ---------- cream-and-timber menus (art/ui_kit/menu_kit.png): one frame, popped out of the button that opened it ----------
+let KM = null;
+const kmOpen = () => $('km').classList.contains('show');
+function kitMenu(o) {   // o: { btn, icon, title, size(tall) -> [w, h] in art pixels, render(tall) -> html, click(el, e) }
+  if (modalOpen() || bagOpen() || kmOpen()) return;
+  const km = $('km'), pan = $('kpan'); KM = o;
+  const lay = () => { const tall = innerWidth < innerHeight * 1.15, [nw, nh] = o.size(tall);
+    const k = Math.max(1.5, Math.min(4, Math.floor(Math.min(innerWidth * .97 / nw, innerHeight * .94 / nh) * 2) / 2));
+    o.tall = tall; o.k = k; km.style.setProperty('--k', k); km.style.setProperty('--hi', 50 * Math.max(1, Math.round(k / 2)) + 'px'); pan.classList.toggle('tall', tall); };
+  o.draw = () => { pan.innerHTML = `<i class="spr tl"></i><i class="spr br"></i><div class="kh"><img class="kic" src="${ASSETS[o.icon]}" alt=""><div class="kplq">${o.title()}</div><button class="kx" data-act="close" title="Close"></button></div>${o.render(o.tall)}`; };
+  o.close = () => { if (o.busy) return; o.busy = true; removeEventListener('resize', o.rs); const d = o.delta();
+    pan.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.1)`, opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+    km.classList.remove('dim'); setTimeout(() => { km.classList.remove('show'); pan.innerHTML = ''; KM = null; ui(); }, 200); };
+  o.delta = () => { const b = $(o.btn).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
+  o.rs = () => { lay(); o.draw(); }; addEventListener('resize', o.rs);
+  pan.onclick = e => { if (o.busy) return; const el = e.target.closest('[data-act],[data-k]'); if (!el) return; if (el.dataset.act === 'close') return o.close(); o.click(el, e); };
+  km.onpointerdown = e => { if (e.target === km) o.close(); };
+  lay(); o.draw(); km.classList.add('show'); o.busy = true; const d = o.delta();
+  pan.animate([{ transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.1)`, opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'forwards' });
+  requestAnimationFrame(() => km.classList.add('dim')); setTimeout(() => { o.busy = false; }, 280);
+  window._closeKM = () => { o.busy = false; o.close(); };
+}
+const kBar = (cls, v, max, label) => `<div class="kbar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i><span>${label}</span></div>`;
+const kStars = (n, of) => `<span class="stars">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+const kSlot = (id, attrs = '', bg = '', n = 0) => `<div class="ks" ${attrs} style="--s:${cssUrl(bg || (id && rarity(id) ? 'mk_slot_' + rarity(id) : 'mk_slot'))}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">${n > 1 ? `<b>${n}</b>` : ''}` : ''}</div>`;
+// a picture of something on a canvas, scaled up by whole pixels and turned into an <img>
+function kPic(draw, w, h, scale) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; draw(g);
+  const d = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return ''; const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  return `<img class="who" src="${(() => { const o = document.createElement('canvas'); o.width = cw; o.height = ch; o.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); return o.toDataURL(); })()}" style="width:calc(${cw * scale}*var(--u));height:calc(${ch * scale}*var(--u))">`; }
+function heroPic() {   // the farmer facing you, wearing what you wear
+  const sc = scene; if (!sc || !sc.textures.exists('farmer')) return '';
+  const fr = +sc.anims.get('f_idle_down').frames[0].textureFrame, a = (GEAR.farmer || [])[fr];
+  const fd = (g, k, f, x, y) => { if (!sc.textures.exists(k)) return; const F = sc.textures.getFrame(k, f); if (!F) return; g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
+  return kPic(g => { fd(g, 'farmer', fr, 8, 8); if (S.equip.feet) fd(g, `ar_${S.equip.feet}_farmer`, fr, 8, 8); if (S.equip.body) fd(g, `ar_${S.equip.body}_farmer`, fr, 8, 8);
+    if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, 3);
+}
+function monPic(sp, maxH) {   // the Fablemon's front-facing walk frame
+  const sc = scene, k = 'mon_' + sp; if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
+  let html = kPic(g => g.drawImage(src, c, 0, c, c, 0, 0, c, c), c, c, 1); const m = html.match(/height:calc\((\d+)\*/); const h = m ? +m[1] : c, s = Math.max(1, Math.min(3, Math.floor(maxH / h)));
+  return html.replace(/calc\((\d+)\*var\(--u\)\)/g, (_, n) => `calc(${n * s}*var(--u))`);
+}
+// ---- You: gear around your portrait, level and stats ----
+function heroMenu() {
+  let pick = null;
+  const H = S.hero, GL = { head: 'g_head', body: 'g_body', feet: 'g_feet', hand: 'g_hand', charm: 'g_charm' };
+  const eqs = sl => { const id = S.equip[sl]; return `<div class="ks" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'mk_slot_sel' : id && rarity(id) ? 'mk_slot_' + rarity(id) : 'mk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<img class="g" src="${ASSETS['mk_' + GL[sl]]}">`}</div>`; };
+  const hw = () => { const h = held(); return h && ITEMS[h.id].weapon ? h.id : null; };
+  const weap = () => { const id = hw(); return `<div class="ks" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'mk_slot_sel' : 'mk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<img class="g" src="${ASSETS.mk_g_weapon}">`}</div>`; };
+  const stat = k => `<div class="st"><img src="${ASSETS['sk_' + HSK[k]]}"><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="kp" data-k="pt" data-st="${k}" title="Add a point"></button>` : ''}</div>`;
+  const info = () => {
+    if (!pick) return `<small>${H.pts ? `<span class="pts">${H.pts} point${H.pts > 1 ? 's' : ''} to spend.</span> ` : ''}Tap a slot to see what's there and change it. Strength: more damage. Vitality: more health. Defence: less damage taken. Agility: attack and dodge more often.</small>`;
+    if (pick === 'weapon') { const id = hw(); return `<small>${id ? `<b>${itemName(id)}</b>: attack ${WEAPONS[id].atk}. ${WEAPONS[id].desc || ''}` : 'Nothing in your hand.'} Hold a weapon on your hotbar to fight with it. Make them with Crafting.</small>`; }
+    const id = S.equip[pick], cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === pick).map(s => s.id))];
+    return `<div class="row2">${id ? `<small style="flex:1"><b>${itemName(id)}</b>: defence +${ARMOUR[id].def}. ${ARMOUR[id].desc || ''}</small><button class="kb" data-k="off">Take off</button>` : `<small style="flex:1">Nothing on. ${cand.length ? 'Tap something from your backpack to wear it:' : 'You have nothing for this slot yet. Make some with Crafting.'}</small>`}
+      ${cand.map(c => kSlot(c, `data-k="on" data-id="${c}" title="${itemName(c)}"`)).join('')}</div>`; };
+  kitMenu({ btn: 'bHero', icon: 'ui_top_hero', title: () => 'You',
+    size: tall => tall ? [176, 300] : [300, 178],
+    render: tall => {
+      const pic = `<div class="kin pic" style="width:calc(58*var(--u));height:calc(${tall ? 70 : 84}*var(--u))"><div class="gr"></div>${heroPic()}</div>`;
+      const left = `<div style="display:flex;gap:calc(3*var(--u));align-items:center;justify-content:center"><div style="display:grid;gap:calc(2*var(--u))">${['head', 'body', 'feet'].map(eqs).join('')}</div>${pic}<div style="display:grid;gap:calc(2*var(--u))">${eqs('hand')}${eqs('charm')}${weap()}</div></div>`;
+      const right = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));flex:1;min-width:calc(${tall ? 150 : 140}*var(--u))">
+        <div class="row2" style="justify-content:space-between"><b>Level ${H.lv}</b><small>Defence ${heroDef()}</small></div>
+        ${kBar('xp', H.xp, heroNext(), `${H.xp} / ${heroNext()} XP`)}${kBar('hp', S.hero.hp, heroMax(), `Health ${S.hero.hp} / ${heroMax()}`)}
+        <div class="kin">${Object.keys(HERO_STATS).map(stat).join('')}</div></div>`;
+      return `<div style="display:flex;gap:calc(5*var(--u));${tall ? 'flex-direction:column;align-items:stretch' : 'align-items:flex-start'}">${left}${right}</div><div class="kin dk" style="min-height:calc(24*var(--u))">${info()}</div>`; },
+    click: (el) => { const k = el.dataset.k;
+      if (k === 'eq') pick = pick === el.dataset.sl ? null : el.dataset.sl;
+      if (k === 'pt') { const s = el.dataset.st; if (!H.pts) return; H.pts--; H.st[s] = (H.st[s] || 0) + 1; if (s === 'vit') H.hp += 8; save(); ui(); }
+      if (k === 'off') { const id = S.equip[pick]; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[pick] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); }
+      if (k === 'on') { const id = el.dataset.id, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(id)); save(); ui(); }
+      KM.draw(); } });
+}
+// ---- Fablemon: portrait on its stone, level, stats with what the next point would make them, and its farm job ----
 function monMenu() {
-  const j = S.mon.job, SP = SPECIES[monSp()], R = ROLES[SP.role], pts = S.mon.pts || 0;
-  const row = k => `<div class="row shop"><img src="${ASSETS['sk_' + MSK[k]]}"><span><b>${MON_STATS[k][0]}</b> ${monStat(k)}<br><small>${MON_STATS[k][1]}</small></span>${pts ? `<button class="mbtn" data-ms="${k}">+1</button>` : ''}</div>`;
-  modal(`<h2>${S.mon.name}</h2><p>Level ${S.mon.lv} ${SP.type} Fablemon · ${S.mon.xp}/${monNext()} XP · Health ${S.mon.hp}/${monMax()}${S.mon.down ? ' (fainted)' : ''} ${'♥'.repeat(Math.floor((S.mon.bond || 0) / 200))}</p>
-    <p><img class="ico" src="${ASSETS['sk_' + SP.role]}"> <b>Role: ${R.name}</b>. ${SP.name} is ${SP.blurb} Its attack: ${SP.move}. ${R.desc}</p>
-    <p><b>Stats</b>${pts ? ` <span style="color:#3A93B0">${pts} point${pts > 1 ? 's' : ''} to spend</span>` : ''}</p>${Object.keys(MON_STATS).map(row).join('')}
-    <p style="font-size:13px"><b>Job: ${JOBS[SP.type].name}${jobLv() ? ' ★' + jobLv() : ''}</b> (${jobSize()}×${jobSize()} area). ${JOBS[SP.type].desc} ${j ? 'It is working, so it won\'t fight.' : 'Choose Work here and it looks after the area around where you are standing.'}</p>
-    <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mJob">${j ? 'Come with me' : 'Work here'}</button></div>`, () => {
-    $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-ms]')) b.onclick = () => { const k = b.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[k] = (S.mon.st[k] || 0) + 1; if (k === 'vit') S.mon.hp += 6; save(); ui(); monMenu(); };
-    $('mJob').onclick = () => { if (j) { S.mon.job = null; toast(S.mon.name + ' is following you again'); }
-      else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will work around this spot: ' + JOBS[SPECIES[monSp()].type].name); scene.showArea && scene.showArea(); } save(); closeModal(); };
-  });
+  const SP = () => SPECIES[monSp()];
+  const stat = k => { const pts = S.mon.pts || 0, v = monStat(k); return `<div class="st"><img src="${ASSETS['sk_' + MSK[k]]}"><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="kp" data-k="pt" data-ms="${k}" title="Add a point"></button>` : ''}</div>`; };
+  kitMenu({ btn: 'bMon', icon: 'ui_top_mon', title: () => S.mon.name,
+    size: tall => tall ? [176, 300] : [292, 172],
+    render: tall => { const sp = monSp(), P = SP(), R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
+      const pic = `<div class="kin pic" style="width:calc(${tall ? 150 : 100}*var(--u));height:calc(${tall ? 74 : 70}*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, tall ? 56 : 52)}</div></div>`;
+      const jobTxt = `<small>${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} area. ${j ? "It's working, so it won't fight." : 'Choose "Work here" and it looks after the ground around you.'}</small>`;
+      const left = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));align-items:center;${tall ? '' : 'width:calc(100*var(--u))'}">${pic}<small style="text-align:center"><b>${P.name}</b> · ${P.type} · <img src="${ASSETS['sk_' + P.role]}" style="width:calc(8*var(--u));height:calc(8*var(--u));vertical-align:middle"> ${R.name}${bond ? ' · ' + '♥'.repeat(bond) : ''}</small>${tall ? '' : jobTxt}</div>`;
+      const right = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));flex:1;min-width:calc(150*var(--u))">
+        <div class="row2" style="justify-content:space-between"><b>Level ${S.mon.lv}</b>${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : `<small>Attack: ${P.move}</small>`}</div>
+        ${kBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${kBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}
+        <div class="kin">${Object.keys(MON_STATS).map(stat).join('')}</div>
+        <div class="kin dk"><div class="row2"><b style="flex:1">Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}${tall ? '' : `<button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button>`}</div>${tall ? jobTxt : ''}</div>
+        ${tall ? `<div class="row2" style="justify-content:flex-end"><button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div>` : ''}</div>`;
+      return `<div style="display:flex;gap:calc(5*var(--u));${tall ? 'flex-direction:column;align-items:center' : 'align-items:flex-start'}">${left}${right}</div>`; },
+    click: el => { const k = el.dataset.k;
+      if (k === 'pt') { const s = el.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[s] = (S.mon.st[s] || 0) + 1; if (s === 'vit') S.mon.hp += 6; save(); ui(); }
+      if (k === 'job') { if (S.mon.job) { S.mon.job = null; toast(S.mon.name + ' is following you again'); }
+        else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will work around this spot: ' + JOBS[SP().type].name); scene.showArea && scene.showArea(); } save(); return KM.close(); }
+      KM.draw(); } });
+}
+// ---- Crafting: categories, what you can make in that category, and the details of the one you picked ----
+let craftTab = 0, craftPick = -1;
+function openCraft() {
+  const can = r => Object.entries(r.need).every(([id, n]) => (S.bag[id] || 0) >= n);
+  const list = () => RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[craftTab][1].includes(r.out));
+  kitMenu({ btn: 'bCraft', icon: 'ui_top_craft', title: () => 'Crafting',
+    size: tall => tall ? [172, 318] : [318, 178],
+    render: tall => { const L = list(); if (!L.some(([, i]) => i === craftPick)) craftPick = L.length ? L[0][1] : -1;
+      const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<div class="ks" data-k="cat" data-i="${i}" title="${nm}" style="--s:${cssUrl(i === craftTab ? 'mk_slot_sel' : 'mk_slot')}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}</div>`; }).join('');
+      const grid = L.map(([r, i]) => `<div class="ks${can(r) ? '' : ' no'}" data-k="r" data-i="${i}" title="${itemName(r.out)}" style="--s:${cssUrl(i === craftPick ? 'mk_slot_sel' : rarity(r.out) ? 'mk_slot_' + rarity(r.out) : 'mk_slot')}"><img src="${ASSETS[itemIcon(r.out)]}">${r.n > 1 ? `<b>${r.n}</b>` : ''}</div>`).join('');
+      const r = RECIPES[craftPick], it = r && ITEMS[r.out];
+      const det = r ? `<div class="row2" style="flex-wrap:nowrap"><div class="big"><img src="${ASSETS[itemIcon(r.out)]}"></div><div><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><br><small>${it.desc || ''}</small></div></div>
+        <div class="kin">${Object.entries(r.need).map(([id, n]) => { const have = S.bag[id] || 0; return `<div class="need"><img src="${ASSETS[itemIcon(id)]}"><span style="flex:1">${itemName(id)}</span><span class="${have >= n ? 'ok' : 'lack'}">${Math.min(have, 999)}/${n}</span></div>`; }).join('')}</div>
+        <button class="kb ${can(r) ? 'go' : 'off'}" data-k="make" style="align-self:stretch">${can(r) ? 'Craft' : 'Not enough materials'}</button>` : '<small>Nothing to make here yet.</small>';
+      const catBox = `<div class="kin scr" style="${tall ? 'max-width:100%;overflow-x:auto;overflow-y:hidden' : `height:calc(138*var(--u))`}"><div class="kg" style="--c:${tall ? CRAFT_TABS.length : 2};${tall ? '' : ''}">${cats}</div></div>`;
+      const gridBox = `<div class="kin scr" style="height:calc(${tall ? 92 : 138}*var(--u))"><div class="kg" style="--c:${tall ? 7 : 5}">${grid}</div></div>`;
+      const detBox = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));${tall ? '' : 'width:calc(118*var(--u))'}">${det}</div>`;
+      return `<div class="row2" style="margin:0;justify-content:space-between"><b>${CRAFT_TABS[craftTab][0]}</b><small>Made things go in your backpack.</small></div>
+        <div style="display:flex;gap:calc(3*var(--u));${tall ? 'flex-direction:column' : 'align-items:flex-start'}">${catBox}${gridBox}${detBox}</div>`; },
+    click: el => { const k = el.dataset.k;
+      if (k === 'cat') { craftTab = +el.dataset.i; craftPick = -1; }
+      if (k === 'r') craftPick = +el.dataset.i;
+      if (k === 'make') { const r = RECIPES[craftPick]; if (!r) return; if (!can(r)) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
+        for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); }
+      const sc = $('kpan').querySelectorAll('.scr'), keep = [...sc].map(s => [s.scrollLeft, s.scrollTop]); KM.draw(); $('kpan').querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); } });
 }
 function nameMon(done) {
   const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
@@ -1195,10 +1306,10 @@ const GUIDE = {
      "You'll not manage out there on your own, though. Three little ones were left behind when their families went through the gate, and I've been minding them."],
   ],
   basics: [
-    ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job with 🐾. Fablemon only work the farm, mind. The shops will need people."],
+    ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page (the little green one at the top). Fablemon only work the farm, mind. The shops will need people."],
     ["The farm keeps you going. Dig soil with the hoe, plant seeds, water them, and they grow overnight. Put anything you want to sell in the bin by your house and you're paid in the morning. The trader down the road sells seeds and animals."],
-    ["Clear the land for wood, stone and fibre, and make what you need with 🔨: tools, fences, machines, weapons and armour.",
-     "Fight with whatever's in your hand. You and your Fablemon both get stronger as you level up: spend your points with ⚔ and 🐾. Everything you carry is in your bag, 🎒, and you can put armour on from there."],
+    ["Clear the land for wood, stone and fibre, and make what you need with the blueprint button: tools, fences, machines, weapons and armour.",
+     "Fight with whatever's in your hand. You and your Fablemon both get stronger as you level up: spend your points on your page and theirs, the buttons at the top. Everything you carry is in your satchel, and you can put armour on from there."],
     ["Get to bed before 2am, or you'll keel over wherever you're stood. Right. Come with me, there's something you need to see."],
   ],
   tree: [
@@ -1225,12 +1336,12 @@ function openRootgate() {
     <p style="opacity:.75;font-size:13px">Expeditions are coming soon.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
 }
 function info() {
-  modal(`<h2>Your valley</h2>
-    <p><b>Tools:</b> pick one on the bar (or keys 1–9, 0, - and =), face a tile and press USE. The hoe digs soil, the watering can waters it (refill at the pond or well), the axe chops trees, stumps and bushes for wood, the pickaxe breaks rocks for stone, and the scythe cuts weeds for fiber. Tap 🎒 to move things between your backpack and the 12-slot hotbar.</p>
-    <p><b>Making things:</b> 🔨 crafts fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
+  modal(`<h2>Help and settings</h2>
+    <p><b>Tools:</b> pick one on the bar (or keys 1–9, 0, - and =), face a tile and press USE. The hoe digs soil, the watering can waters it (refill at the pond or well), the axe chops trees, stumps and bushes for wood, the pickaxe breaks rocks for stone, and the scythe cuts weeds for fiber. Tap the satchel at the top to move things between your backpack and the 12-slot hotbar.</p>
+    <p><b>Making things:</b> the blueprint button crafts fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
     <p><b>Animals:</b> use the signs by the house to build a coop (west) and a barn (south). Buy hens, cows and hay at the trader's animal pen down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
-    <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night, and die when their season ends. Rain waters everything for you.</p>
-    <p><b>${S.mon.name}:</b> tap 🐾 to give it a job where it's standing; press USE facing it to call it back. Wild Fablemon roam the Mossy Glade (north-west), the Eastern Meadow (south-east) and the Stony Heights (north-east); the further out, the tougher.</p>
+    <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night. Rain waters everything for you.</p>
+    <p><b>${S.mon.name}:</b> tap its button at the top (next to yours) to give it a job where it's standing; press USE facing it to call it back. Wild Fablemon roam the Mossy Glade (north-west), the Eastern Meadow (south-east) and the Stony Heights (north-east); the further out, the tougher.</p>
     <p><b>The valley:</b> the open ground east of your farm is where your town will grow. The Rootgate, the great tree at the top of the valley, will one day open the way to other lands.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
     <div class="row" style="justify-content:space-between"><button class="mbtn" id="mReset">Start over</button><button class="mbtn${S.freeMats ? ' go' : ''}" id="mFree">${S.freeMats ? 'Unlimited materials and money: on' : 'Unlimited materials and money'}</button><button class="mbtn go" id="mClose">Close</button></div>`, () => {
@@ -1518,18 +1629,6 @@ function openChest(k) {
     for (const c of document.querySelectorAll('[data-out]')) c.onclick = () => { const id = c.dataset.out; addItem(id, o.items[id]); delete o.items[id]; save(); ui(); openChest(k); };
   });
 }
-let craftTab = 0;
-function openCraft() {
-  const can = r => Object.entries(r.need).every(([id, n]) => (S.bag[id] || 0) >= n), list = RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[craftTab][1].includes(r.out));
-  modal(`<h2>Crafting</h2><div class="row" style="flex-wrap:wrap;gap:4px">${CRAFT_TABS.map(([n], i) => `<button class="mbtn${i === craftTab ? ' go' : ''}" data-tab="${i}" style="font-size:12px;padding:5px 8px">${n}</button>`).join('')}</div>
-    <div class="grid">${list.map(([r, i]) => `<div class="cell${can(r) ? '' : ' no'}" data-r="${i}"><img src="${ASSETS[itemIcon(r.out)]}">${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}<span class="cost">${Object.entries(r.need).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</span></div>`).join('')}</div>
-    <p style="font-size:12px;opacity:.75">Made things go in your backpack. Hold one and press USE to place it.</p>${closeBtn}`, () => {
-    $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { craftTab = +b.dataset.tab; openCraft(); };
-    for (const c of document.querySelectorAll('[data-r]')) c.onclick = () => { const r = RECIPES[+c.dataset.r]; if (!can(r)) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
-      for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); openCraft(); };
-  });
-}
 function openCooking() {
   const need = r => ({ ...r.need, wood: 1 }), can = r => Object.entries(need(r)).every(([id, n]) => (S.bag[id] || 0) >= n);
   modal(`<h2>Cooking Pot</h2><p style="font-size:13px;opacity:.8">Each meal uses 1 wood for the fire. Eat meals from your backpack, or hold one and press USE.</p>${COOKING.map((r, i) => {
@@ -1597,9 +1696,9 @@ Object.assign(Farm.prototype, {
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
     const xp = 10 + w.lv * 3, gold = w.lv * 5; S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
-    S.hero.xp += xp; while (S.hero.xp >= heroNext()) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `You reached level ${S.hero.lv}! +${PTS_PER_LV} stat points (⚔ menu)`; }
+    S.hero.xp += xp; while (S.hero.xp >= heroNext()) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `You reached level ${S.hero.lv}! +${PTS_PER_LV} stat points: tap your picture at the top`; }
     const form0 = monSp(), hlv = S.hero.lv;
-    if (!S.mon.job && !S.mon.down) { S.mon.xp += xp; while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (🐾 menu)`; } }
+    if (!S.mon.job && !S.mon.down) { S.mon.xp += xp; while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (tap its picture at the top)`; } }
     if (S.hero.lv > hlv) this.fx(this.p.x, this.p.y - 16, 'level_up');
     toast(msg, 2400); ui(); save(); if (monSp() !== form0) this.time.delayedCall(900, () => this.evolve(form0));
   },
@@ -1689,23 +1788,6 @@ Object.assign(Farm.prototype, {
   },
 });
 // the ⚔ character menu: level, stats to spend points on, and armour
-function heroMenu() {
-  const H = S.hero, row = k => `<div class="row shop"><img src="${ASSETS['sk_' + HSK[k]]}"><span><b>${HERO_STATS[k][0]}</b> ${heroStat(k)}<br><small>${HERO_STATS[k][1]}</small></span>${H.pts ? `<button class="mbtn" data-st="${k}">+1</button>` : ''}</div>`;
-  const slot = sl => { const id = S.equip[sl]; return `<div class="row shop"><span><b>${{ head: 'Head', body: 'Body', feet: 'Feet', hand: 'Shield', charm: 'Charm' }[sl]}</b><br><small>${id ? `${ARMOUR[id].name} (Defence +${ARMOUR[id].def})` : 'Nothing'}</small></span>${id ? `<button class="mbtn" data-off="${sl}">Take off</button>` : ''}</div>`; };
-  const wear = Object.keys(ARMOUR).filter(id => S.bag[id]);
-  modal(`<h2>You</h2><p>Level ${H.lv} · ${H.xp}/${heroNext()} XP · Health ${S.hero.hp}/${heroMax()} · Defence ${heroDef()}</p>
-    <div class="bar x"><i style="width:${H.xp / heroNext() * 100}%"></i></div>
-    <p><b>Stats</b>${H.pts ? ` <span style="color:#3A93B0">${H.pts} point${H.pts > 1 ? 's' : ''} to spend</span>` : ''}</p>${Object.keys(HERO_STATS).map(row).join('')}
-    <p><b>Armour</b></p>${['head', 'body', 'feet', 'hand', 'charm'].map(slot).join('')}
-    ${wear.length ? `<p style="font-size:13px">In your backpack: ${wear.map(id => `<button class="mbtn" data-on="${id}" style="font-size:12px;padding:4px 8px;margin:2px">Wear ${ARMOUR[id].name}</button>`).join('')}</p>` : ''}
-    <p style="font-size:12px;opacity:.75">Weapons: hold a sword, club, spear, dagger, hammer, slingshot, bow or staff on your hotbar and press USE. Make them with 🔨.</p>${closeBtn}`, () => {
-    $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-st]')) b.onclick = () => { const k = b.dataset.st; if (!H.pts) return; H.pts--; H.st[k] = (H.st[k] || 0) + 1; if (k === 'vit') H.hp += 8; save(); ui(); heroMenu(); };
-    for (const b of document.querySelectorAll('[data-off]')) b.onclick = () => { const sl = b.dataset.off, id = S.equip[sl]; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); heroMenu(); };
-    for (const b of document.querySelectorAll('[data-on]')) b.onclick = () => { const id = b.dataset.on, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; save(); ui(); heroMenu(); };
-  });
-}
-
 // ---------- the farmhouse (from the original game's house.js): walk in through the door, sleep in the bed, furnish it ----------
 const FURN = {
   f_bed: { name: 'Patchwork Bed', w: 2, h: 2, use: 'sleep', c: 0xB5754D, desc: 'A wooden bed with a hand-stitched quilt. Sleep in it to end the day.' },

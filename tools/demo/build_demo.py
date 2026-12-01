@@ -251,6 +251,11 @@ UK = os.path.join(ROOT, 'art', 'ui_kit'); kit = L(os.path.join(UK, 'inventory_ki
 for k, (x, y, w, h) in json.load(open(os.path.join(UK, 'pieces.json'))).items(): A['ui_' + k] = uri(kit.crop((x, y, x + w, y + h)))
 sat = L(os.path.join(UK, 'satchel_open.png'))
 for i in range(6): A['ui_bag%d' % i] = uri(sat.crop((i * 60, 0, i * 60 + 60, 60)))
+# ---- menu kit (tools/art/make_menu_kit.py, drawn at native size) and the top-right button icons (the user's ChatGPT set, snapped) ----
+mk = L(os.path.join(UK, 'menu_kit.png'))
+for k, v in json.load(open(os.path.join(UK, 'menu_pieces.json'))).items(): x, y, w, h = v[:4]; A['mk_' + k] = uri(mk.crop((x, y, x + w, y + h)))
+ti = L(os.path.join(UK, 'top_icons.png'))
+for i, k in enumerate(('hero', 'mon', 'craft', 'gear')): A['ui_top_' + k] = uri(ti.crop((i * 50, 0, i * 50 + 50, 50)))
 
 # ---- gear on the farmer (tools/art/farmer_layers.py): hatless farmer sheets, a head anchor per frame, and armour/boots layer sheets ----
 import sys; sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
