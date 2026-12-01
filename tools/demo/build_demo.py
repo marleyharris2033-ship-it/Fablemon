@@ -209,8 +209,11 @@ A['i_fiber_tunic'] = ic(['................', '...ooo....ooo...', '..oyyyooooyyyo
 A['i_bark_armour'] = ic(['................', '...ooo....ooo...', '..okkkooookkko..', '.okwkkkkkkkkwko.', '.okkokwwwwkokko.', '..ookkkkkkkkoo..', '...okwkkkkwko...', '...okkkwwkkko...', '...omdddddddo...', '...okkwkkwkko...', '...okkkkkkkko...', '...oooooooooo...', '................', '................', '................', '................'])
 A['i_fiber_boots'] = ic(['................', '................', '................', '................', '...ooo....ooo...', '...oyo....oyo...', '...oyo....oyo...', '...oyo....oyo...', '...oyoo...oyoo..', '..oyyyyo.oyyyyo.', '..okkkko.okkkko.', '..oooooo.oooooo.', '................', '................', '................', '................'])
 # ---- Fablemon masters (Art Bible s.7): Emberkin's line and the wild ones; 4 columns x 10 rows, cell size per sheet ----
-for n in ('emberkin', 'cinderclaw', 'blazeback', 'cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'):
+for n in ('emberkin', 'cinderclaw', 'blazeback', 'whirlsprig', 'leafskiff', 'bladebloom', 'ribbonfin', 'sailray', 'tidewyrm', 'cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'):
     A['mon_' + n] = uri(L(os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')))
+for n in ('emberkin', 'whirlsprig', 'ribbonfin'):   # starter picture for the new-game choice (front-facing frame, doubled)
+    sh = L(os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')); c = sh.width // 4; f = sh.crop((c, 0, 2 * c, c)); f = f.crop(f.getbbox())
+    A['pv_' + n] = uri(f.resize((f.width * 2, f.height * 2), Image.NEAREST))
 
 # ---- batch 2 (the user's ChatGPT sheets, 1 Dec 2026), native and on the palette: masters in art/farm_batch2 ----
 B2 = os.path.join(ROOT, 'art', 'farm_batch2'); FJ2 = json.load(open(os.path.join(B2, 'frames.json')))

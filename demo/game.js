@@ -133,8 +133,8 @@ const animalTex = a => a.baby ? 'an_' + LV[a.kind].baby : a.tex;
 const nowMin = () => S.day * 1440 + S.time;
 // Fablemon farm jobs from the original game (one per type; Emberkin is the only Fablemon so far, so only Cook works yet)
 const JOBS = {
-  Tide: { name: 'Waterer', desc: 'Waters dry soil in its area.' },
-  Leaf: { name: 'Gardener', desc: 'Plants seeds from a chest in its area onto empty soil there, and clears weeds and bushes.' },
+  Tide: { name: 'Waterer', desc: 'Each morning it waters all the dug soil in its area.' },
+  Leaf: { name: 'Gardener', desc: 'Each morning it plants seeds from a chest in its area onto empty dug soil there (if they grow this season), and clears the weeds.' },
   Wild: { name: 'Lumberjack', desc: 'Chops trees and stumps in its area.' },
   Stone: { name: 'Rock Collector', desc: 'Breaks up rocks in its area, and chips away at any Mine there.' },
   Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow faster. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
@@ -217,12 +217,19 @@ const SPECIES = {
   emberkin: { name: 'Emberkin', type: 'Ember', role: 'melee', move: 'Flame Swipe', fx: 'fire_claw', cell: 32, base: 30, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fire fighter: it rushes in and slashes with burning claws.' },
   cinderclaw: { name: 'Cinderclaw', type: 'Ember', role: 'melee', move: 'Cinder Slash', fx: 'fire_claw', cell: 40, stage: 2, evo: ['blazeback', 40], blurb: 'a bigger, braver fire fighter with claws like hot coals.' },
   blazeback: { name: 'Blazeback', type: 'Ember', role: 'melee', move: 'Blaze Rush', fx: 'fire_claw', cell: 40, stage: 3, blurb: 'a fierce fire fighter with a back of burning spikes.' },
+  whirlsprig: { name: 'Whirlsprig', type: 'Leaf', role: 'ranged', move: 'Seed Shot', fx: 'leaf_whirl', cell: 40, stage: 1, evo: ['leafskiff', 20], blurb: 'a leaf sprite that hovers on its spinning seed and spits seeds from a safe distance.' },
+  leafskiff: { name: 'Leafskiff', type: 'Leaf', role: 'ranged', move: 'Seed Volley', fx: 'leaf_whirl', cell: 40, stage: 2, evo: ['bladebloom', 40], blurb: 'a leaf rider that skims along on a leaf board, firing seeds as it goes.' },
+  bladebloom: { name: 'Bladebloom', type: 'Leaf', role: 'ranged', move: 'Petal Storm', fx: 'leaf_whirl', cell: 48, stage: 3, blurb: 'a fierce leaf warrior riding spinning flower blades, raining seeds from afar.' },
+  ribbonfin: { name: 'Ribbonfin', type: 'Tide', role: 'magic', move: 'Bubble Burst', fx: 'water_splash', cell: 40, stage: 1, evo: ['sailray', 20], blurb: 'a ribbon-like water spirit that hangs back and bursts water over everything near its target.' },
+  sailray: { name: 'Sailray', type: 'Tide', role: 'magic', move: 'Tidal Burst', fx: 'water_splash', cell: 40, stage: 2, evo: ['tidewyrm', 40], blurb: 'a gliding sea ray that casts bursting waves from a distance.' },
+  tidewyrm: { name: 'Tidewyrm', type: 'Tide', role: 'magic', move: 'Tidal Wave', fx: 'water_splash', cell: 40, stage: 3, blurb: 'a great tide dragon whose waves crash over everything around its target.' },
   cobbleshell: { name: 'Cobbleshell', type: 'Stone', role: 'tank', move: 'Shell Slam', fx: 'rock_smash', cell: 40, stage: 1, blurb: 'a stone tortoise that shrugs off hits and slams back.' },
   rippletail: { name: 'Rippletail', type: 'Tide', role: 'magic', move: 'Ripple Burst', fx: 'water_splash', cell: 48, stage: 1, blurb: 'a water lizard that hangs back and bursts water over everything nearby.' },
   mossgrunt: { name: 'Mossgrunt', type: 'Wild', role: 'tank', move: 'Mossy Charge', fx: 'leaf_whirl', cell: 48, stage: 1, blurb: 'a mossy boar that charges head first and takes a beating.' },
   pipsprout: { name: 'Pipsprout', type: 'Leaf', role: 'ranged', move: 'Seed Shot', fx: 'leaf_whirl', cell: 40, stage: 1, blurb: 'a little sprout that spits seeds from a safe distance.' },
   gloamfox: { name: 'Gloamfox', type: 'Shade', role: 'melee', move: 'Shade Bite', fx: 'shadow_puff', cell: 40, stage: 1, blurb: 'a shadowy fox that darts in and bites.' },
 };
+const STARTERS = ['emberkin', 'whirlsprig', 'ribbonfin'];
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
 // wild Fablemon by role: health, attack and defence multipliers, walking speed, how far away they like to fight
 const WILD_ROLE = { tank: { hp: 1.5, atk: .8, def: 1.6, spd: 34, want: 18 }, melee: { hp: 1, atk: 1.1, def: 1, spd: 50, want: 18 }, ranged: { hp: .8, atk: .9, def: .7, spd: 44, want: 64 }, magic: { hp: .8, atk: 1, def: .7, spd: 40, want: 58 } };
@@ -710,7 +717,16 @@ class Farm extends Phaser.Scene {
     }
     S.weather = S.tomorrow || rollWeather(S.day); S.tomorrow = rollWeather(S.day + 1); S.rain = isWet(S.weather); if (S.rain) for (const s of Object.values(S.soil)) s.w = true;
     // Ember helper: warms the growing crops in its work area (7x7 for a first form); the warmth counts at the next night
-    if (S.mon.job) { const { x, y } = S.mon.job, [lo, hi] = jobBox(); let n = 0; for (let j = y + lo; j <= y + hi; j++) for (let i = x + lo; i <= x + hi; i++) { const s = S.soil[i + ',' + j]; if (s && s.c && !cropRipe(s.c)) { s.heat = 1; n++; } } S.mon.jobXP = (S.mon.jobXP || 0) + Math.min(n, 10); }
+    if (S.mon.job) { const { x, y } = S.mon.job, [lo, hi] = jobBox(), ty = SPECIES[monSp()].type; let n = 0;
+      const chests = ty === 'Leaf' ? Object.keys(S.objs).filter(k => S.objs[k].t === 'chest' && inJob(S.mon.job, ...k.split(',').map(Number))).map(k => S.objs[k]) : [];
+      for (let j = y + lo; j <= y + hi; j++) for (let i = x + lo; i <= x + hi; i++) { const s = S.soil[i + ',' + j];
+        if (ty === 'Ember') { if (s && s.c && !cropRipe(s.c)) { s.heat = 1; n++; } }
+        else if (ty === 'Tide') { if (s && !s.w) { s.w = true; n++; } }
+        else if (ty === 'Leaf') {
+          if (s && !s.c) { const c = chests.find(o => Object.keys(o.items || {}).some(id => ITEMS[id] && ITEMS[id].seed && CROPS[ITEMS[id].seed].seasons.includes(si) && o.items[id] > 0));
+            if (c) { const id = Object.keys(c.items).find(id => ITEMS[id] && ITEMS[id].seed && CROPS[ITEMS[id].seed].seasons.includes(si) && c.items[id] > 0); c.items[id]--; if (!c.items[id]) delete c.items[id]; s.c = { t: ITEMS[id].seed, g: 0 }; n++; } }
+          const di = occ[j] && occ[j][i]; if (di >= 0 && !DEB[di].gone && DEB[di].k === 'weeds') { DEB[di].gone = true; if (DEB[di].spr) { DEB[di].spr.destroy(); DEB[di].spr = null; } if (DEB[di].extra) S.extra = S.extra.filter(([a, b]) => a !== i || b !== j); else S.cleared[i + ',' + j] = 'gone'; n++; } } }
+      S.mon.jobXP = (S.mon.jobXP || 0) + Math.min(n, 10); }
     farmNight();
     // a few weeds creep back onto open grass
     for (let n = 0, tries = 0; n < 4 && tries < 300; tries++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6));
@@ -996,19 +1012,25 @@ function monMenu() {
   modal(`<h2>${S.mon.name}</h2><p>Level ${S.mon.lv} ${SP.type} Fablemon · ${S.mon.xp}/${monNext()} XP · Health ${S.mon.hp}/${monMax()}${S.mon.down ? ' (fainted)' : ''} ${'♥'.repeat(Math.floor((S.mon.bond || 0) / 200))}</p>
     <p><img class="ico" src="${ASSETS['sk_' + SP.role]}"> <b>Role: ${R.name}</b>. ${SP.name} is ${SP.blurb} Its attack: ${SP.move}. ${R.desc}</p>
     <p><b>Stats</b>${pts ? ` <span style="color:#3A93B0">${pts} point${pts > 1 ? 's' : ''} to spend</span>` : ''}</p>${Object.keys(MON_STATS).map(row).join('')}
-    <p style="font-size:13px"><b>Job: ${JOBS.Ember.name}${jobLv() ? ' ★' + jobLv() : ''}</b> (${jobSize()}×${jobSize()} area). ${j ? 'It is working, so it won\'t fight.' : 'Choose Work here and it looks after the crops around where you are standing.'}</p>
+    <p style="font-size:13px"><b>Job: ${JOBS[SP.type].name}${jobLv() ? ' ★' + jobLv() : ''}</b> (${jobSize()}×${jobSize()} area). ${JOBS[SP.type].desc} ${j ? 'It is working, so it won\'t fight.' : 'Choose Work here and it looks after the area around where you are standing.'}</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mJob">${j ? 'Come with me' : 'Work here'}</button></div>`, () => {
     $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-ms]')) b.onclick = () => { const k = b.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[k] = (S.mon.st[k] || 0) + 1; if (k === 'vit') S.mon.hp += 6; save(); ui(); monMenu(); };
     $('mJob').onclick = () => { if (j) { S.mon.job = null; toast(S.mon.name + ' is following you again'); }
-      else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will warm the crops around this spot'); scene.showArea && scene.showArea(); } save(); closeModal(); };
+      else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will work around this spot: ' + JOBS[SPECIES[monSp()].type].name); scene.showArea && scene.showArea(); } save(); closeModal(); };
   });
 }
 function nameMon() {
-  modal(`<h2>Welcome to your farm</h2><p>The old farm is overgrown, but it's yours now. This little Fablemon has decided to stay with you. What will you call it?</p>
+  const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
+    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
+  modal(`<h2>Welcome to your farm</h2><p>The old farm is overgrown, but it's yours now. Three young Fablemon are waiting by the gate. Which one comes home with you?</p>
+    <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
+    <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>
+    <p>What will you call it?</p>
     <input class="name" id="mName" maxlength="12" value="${S.mon.name}"><p style="font-size:13px;opacity:.8">Clear the land with your tools, dig and plant, water every day, then sleep. Sell in the shipping bin by the house, and buy seeds at the stall.</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mGo">Start</button></div>`, () => {
-    $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || 'Emberkin').slice(0, 12); S.named = true; save(); closeModal(); toast(dateStr()); };
+    for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'emberkin'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(); };
+    $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save(); closeModal(); toast(dateStr()); };
   });
 }
 function info() {
