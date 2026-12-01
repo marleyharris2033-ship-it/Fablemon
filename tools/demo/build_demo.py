@@ -147,6 +147,19 @@ A['i_jar'] = uri(ph(16, 16, lambda d: (box(d, 3, 4, 12, 14, FR), box(d, 4, 2, 11
 A['mayo_m'] = uri(ph(16, 22, lambda d: (box(d, 2, 6, 13, 21, IM), box(d, 4, 1, 11, 7, FW), d.rectangle([5, 12, 10, 15], fill=FY))))
 A['jar_m'] = uri(ph(16, 20, lambda d: (box(d, 1, 12, 14, 19, WD), box(d, 3, 2, 12, 13, FR), box(d, 4, 0, 11, 3, WK))))
 A['spinner_m'] = uri(ph(24, 24, lambda d: (d.ellipse([2, 1, 19, 18], fill=INKc), d.ellipse([4, 3, 17, 16], fill=WL), d.ellipse([8, 7, 13, 12], fill=WK), box(d, 14, 14, 23, 23, WD))))
+
+# ---- pets (old pets.js): idle and walk rows only, 32x32 cells, 6 frames per direction (right, up, left, down) ----
+def pet_rows(path, y_idle, y_walk):
+    im = L(path); out = Image.new('RGBA', (768, 64)); out.paste(im.crop((0, y_idle, 768, y_idle + 32)), (0, 0)); out.paste(im.crop((0, y_walk, 768, y_walk + 32)), (0, 32)); return out
+A['pet_bramble'] = uri(pet_rows(f'{AN}/Dogs/Dog_Basenji_Brown_16x16.png', 64, 128))
+A['pet_marmalade'] = uri(pet_rows(f'{AN}/Cats/Cat_Rengy.png', 64, 128))
+A['pet_clover'] = uri(pet_rows(f'{AN}/Rabbits/Rabbit_White_16x16.png', 32, 64))
+A['pet_pip'] = uri(pet_rows(f'{AN}/Rabbits/Rabbit_Brown_16x16.png', 32, 64))      # placeholder: no ferret in the pack
+A['pet_hazel'] = uri(pet_rows(f'{AN}/Rabbits/Rabbit_Gray_16x16.png', 32, 64))     # placeholder: no hedgehog in the pack
+ch = L(f'{AN}/Chickens_and_Roosters/Chick_16x16.png'); dk = Image.new('RGBA', (768, 64))
+for r, sy in ((0, 16), (1, 32)):
+    for c in range(24): dk.alpha_composite(ch.crop((c * 16, sy, c * 16 + 16, sy + 16)), (c * 32 + 8, r * 32 + 15))
+A['pet_puddle'] = uri(dk)
 A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()

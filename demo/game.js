@@ -126,6 +126,19 @@ const AN_MOOD = { hen: ['clucks softly', 'fluffs up her feathers', 'pecks your b
   sheep: ['baas contentedly', 'leans against your legs', 'closes its eyes'], cow: ['moos happily', 'nuzzles your hand', 'swishes her tail'] };
 const animalTex = a => a.baby ? 'an_' + LV[a.kind].baby : a.tex;
 const nowMin = () => S.day * 1440 + S.time;
+// Fablemon farm jobs from the original game (one per type; Emberkin is the only Fablemon so far, so only Cook works yet)
+const JOBS = {
+  Tide: { name: 'Waterer', desc: 'Waters dry soil in its area.' },
+  Leaf: { name: 'Gardener', desc: 'Plants seeds from a chest in its area onto empty soil there, and clears weeds and bushes.' },
+  Wild: { name: 'Lumberjack', desc: 'Chops trees and stumps in its area.' },
+  Stone: { name: 'Rock Collector', desc: 'Breaks up rocks in its area, and chips away at any Mine there.' },
+  Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow faster. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
+  Gale: { name: 'Harvester', desc: 'Picks ripe crops, and collects from beehives, compost bins, fishing huts and machines in its area.' },
+  Spark: { name: 'Charger', desc: 'Charges compost bins, beehives and machines in its area so they finish sooner.' },
+  Shade: { name: 'Night Forager', desc: 'Works after 7pm, finding berries in its area.' },
+};
+const jobLv = () => Math.min(5, Math.floor(Math.sqrt((S.mon.jobXP || 0) / 20)));
+const jobR = () => 3;   // first forms work a 7x7 area; second forms 9x9 and third forms 12x12 once evolutions exist
 // machines (from the original game): what goes in, what comes out, how many minutes it takes
 const MACH = {
   churn: { name: 'Butter Churn', tex: 'churn_m', need: { wood: 20, stone: 10 }, verb: 'Churn', ins: { milk: ['butter', 1, 180], large_milk: ['butter', 2, 180] }, desc: 'Turns milk into butter in 3 hours.' },
@@ -289,6 +302,7 @@ class Farm extends Phaser.Scene {
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k === 'farmer') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
+      else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
       else if (k === 'ember') this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
@@ -379,6 +393,9 @@ class Farm extends Phaser.Scene {
     const af = (k, row, d, n) => Array.from({ length: n }, (_, i) => ({ key: k, frame: row * 24 + DIR[d] * n + i }));
     for (const d of Object.keys(DIR)) for (const k of Object.keys(AN_SIZE)) {
       A.create({ key: k + '_idle_' + d, frames: af(k, 1, d, 6), frameRate: 5, repeat: -1 }); A.create({ key: k + '_walk_' + d, frames: af(k, 2, d, 6), frameRate: 8, repeat: -1 }); }
+    for (const k of Object.keys(PETS)) for (const d of Object.keys(DIR)) {
+      A.create({ key: 'pet_' + k + '_idle_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: DIR[d] * 6 + i })), frameRate: 5, repeat: -1 });
+      A.create({ key: 'pet_' + k + '_walk_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: 24 + DIR[d] * 6 + i })), frameRate: 8, repeat: -1 }); }
     const ER = { down: 0, left: 1, right: 2, up: 3 }, ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: 'ember', frame: row * 4 + i }));
     for (const d of Object.keys(ER)) { A.create({ key: 'e_walk_' + d, frames: ef(ER[d]), frameRate: 7, repeat: -1 }); A.create({ key: 'e_atk_' + d, frames: ef(4 + ER[d]), frameRate: 12, repeat: 0 }); }
     A.create({ key: 'e_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: 'e_faint', frames: ef(9), frameRate: 5, repeat: 0 });
@@ -554,7 +571,7 @@ class Farm extends Phaser.Scene {
     }
     S.weather = S.tomorrow || rollWeather(S.day); S.tomorrow = rollWeather(S.day + 1); S.rain = isWet(S.weather); if (S.rain) for (const s of Object.values(S.soil)) s.w = true;
     // Ember helper: warms the growing crops in its work area (7x7 for a first form); the warmth counts at the next night
-    if (S.mon.job) { const { x, y } = S.mon.job; for (let j = y - 3; j <= y + 3; j++) for (let i = x - 3; i <= x + 3; i++) { const s = S.soil[i + ',' + j]; if (s && s.c && !cropRipe(s.c)) s.heat = 1; } }
+    if (S.mon.job) { const { x, y } = S.mon.job, r = jobR(); let n = 0; for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) { const s = S.soil[i + ',' + j]; if (s && s.c && !cropRipe(s.c)) { s.heat = 1; n++; } } S.mon.jobXP = (S.mon.jobXP || 0) + Math.min(n, 10); }
     farmNight();
     // a few weeds creep back onto open grass
     for (let n = 0, tries = 0; n < 4 && tries < 300; tries++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6));
@@ -672,6 +689,20 @@ class Farm extends Phaser.Scene {
     if (d > .6) { const st = Math.min(d, (d > 8 ? 95 : 72) * dt); m.x += dx / d * st; m.y += dy / d * st;
       if (d > 1.5) m.dir = this.dirOf(dx, dy, m.dir); this.mspr.play('e_walk_' + m.dir, true); }
     else this.idleMon(m, this.mspr);
+  }
+  cookJob() {
+    const j = S.mon.job; if (!j || S.time < 360 || S.time >= 1320) return;
+    const r = jobR(), inA = k => { const [x, y] = k.split(',').map(Number); return Math.abs(x - j.x) <= r && Math.abs(y - j.y) <= r; };
+    const pot = Object.keys(S.objs).find(k => S.objs[k].t === 'pot' && inA(k)); if (!pot) return;
+    const chests = Object.keys(S.objs).filter(k => S.objs[k].t === 'chest' && !S.objs[k].noCook && inA(k)).map(k => S.objs[k]);
+    const cnt = id => chests.reduce((a, c) => a + ((c.items || {})[id] || 0), 0);
+    const rcp = COOKING.filter(rc => Object.entries({ ...rc.need, wood: 1 }).every(([id, n]) => cnt(id) >= n)).sort((a, b) => ITEMS[b.out].sell - ITEMS[a.out].sell)[0];
+    if (!rcp) return;
+    for (let [id, n] of Object.entries({ ...rcp.need, wood: 1 })) for (const c of chests) { const have = (c.items || {})[id] || 0, k = Math.min(have, n); if (!k) continue; c.items[id] -= k; if (!c.items[id]) delete c.items[id]; n -= k; if (!n) break; }
+    const c0 = chests[0]; c0.items[rcp.out] = (c0.items[rcp.out] || 0) + 1; S.mon.jobXP = (S.mon.jobXP || 0) + 1;
+    const [px, py] = pot.split(',').map(Number); this.mon.goal = [px * T + 8, (py + 1) * T + 10]; this.mon.t = 3;
+    const t = this.add.text(px * T + 8, py * T - 6, '+1 ' + itemName(rcp.out), { fontFamily: 'Fable, Georgia, serif', fontSize: '9px', color: '#fff', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
+    this.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 1400, onComplete: () => t.destroy() }); save();
   }
   workMon(dt) { const j = S.mon.job; this.wander(this.mon, dt, { x0: j.x - 3, y0: j.y - 3, x1: j.x + 3, y1: j.y + 3 }, 14, this.mspr); }
   idleMon(m, spr) { spr.anims.stop(); if (!m.act) spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * 4 + 1); }
@@ -832,7 +863,7 @@ function openBag() {
 function monMenu() {
   const j = S.mon.job;
   modal(`<h2>${S.mon.name}</h2><p>Level ${S.mon.lv} Ember Fablemon. ${'♥'.repeat(Math.floor((S.mon.bond || 0) / 200))} ${j ? 'It is working, warming the crops around it.' : 'It follows you, and fights for you in the meadow. Choose Work here and it will look after the crops around where you are standing.'}</p>
-    <p style="font-size:13px;opacity:.8">An Ember Fablemon left to work warms every growing crop in a 7×7 area around it, so they grow faster (half a day extra each day). The area grows when it evolves.</p>
+    <p style="font-size:13px"><b>Job: ${JOBS.Ember.name}${jobLv() ? ' ★' + jobLv() : ''}</b> (${jobR() * 2 + 1}×${jobR() * 2 + 1} area). ${JOBS.Ember.desc} It gets better at its job the more it works.</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mJob">${j ? 'Come with me' : 'Work here'}</button></div>`, () => {
     $('mClose').onclick = closeModal;
     $('mJob').onclick = () => { if (j) { S.mon.job = null; toast(S.mon.name + ' is following you again'); }
@@ -1086,12 +1117,19 @@ function openAnimalStall() {
   modal(`<h2>Animal stall</h2><p>You have ${S.gold.toLocaleString()}g. New animals arrive as babies and grow up on fed days.</p>${Object.keys(LV).map(row).join('')}
     <p><b>Feed</b></p>${buyRow('hay', 40, `Animals eat one a night from the manger. You have ${S.bag.hay || 0}.`)}${buyRow('grain', 30, 'Hens and ducks eat it like hay.')}
     <p><b>Tools</b></p>${['milk_pail', 'shears', 'brush'].map(id => S.bag[id] ? `<p style="font-size:13px">${itemName(id)} ✓</p>` : buyRow(id, { milk_pail: 500, shears: 800, brush: 300 }[id], ITEMS[id].desc)).join('')}
-    ${upRow('coop')}${upRow('barn')}${closeBtn}`, () => {
+    ${upRow('coop')}${upRow('barn')}<button class="mbtn go" id="mAdopt" style="width:100%;margin-top:6px">🐾 Animals looking for a home</button>${closeBtn}`, () => {
+    $('mAdopt').onclick = openAdopt;
     $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-an]')) b.onclick = () => nameNewAnimal(b.dataset.an);
     for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const id = b.dataset.buy, p = +b.dataset.p; if (S.gold < p) return toast('Not enough gold'); if (!invRoom(id)) return toast('Your backpack is full!'); S.gold -= p; addItem(id, 1); save(); ui(); openAnimalStall(); };
     for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => { const k = b.dataset.up, c = SITE_UP[k]; if (S.gold < c.gold || (S.bag.wood || 0) < c.wood || (S.bag.stone || 0) < c.stone) return toast(`You need ${c.gold.toLocaleString()}g, ${c.wood} wood and ${c.stone} stone`);
       S.gold -= c.gold; invRemove('wood', c.wood); invRemove('stone', c.stone); S[k].upgrading = true; save(); ui(); toast(`Your ${SITES[k].name.toLowerCase()} will be bigger tomorrow`); openAnimalStall(); };
+  });
+}
+function openAdopt() {
+  modal(`<h2>Adopt a pet</h2><p style="font-size:13px;opacity:.8">These little ones need a proper home. They'll live in your farmhouse.</p>${Object.entries(PETS).map(([k, P]) => `<div class="row shop"><span><b>${P.name}</b> <small><i>the ${P.kind}.</i> ${P.about}</small></span>${myPets()[k] ? '<small>Home ✓</small>' : `<button class="mbtn" data-pet="${k}">${P.fee}g</button>`}</div>`).join('')}${closeBtn}`, () => {
+    $('mClose').onclick = closeModal;
+    for (const b of document.querySelectorAll('[data-pet]')) b.onclick = () => { const k = b.dataset.pet, P = PETS[k]; if (S.gold < P.fee) return toast("You can't afford the fee yet."); S.gold -= P.fee; myPets()[k] = { love: 0, day: S.day }; save(); ui(); toast(`${P.name} is coming home with you! You'll find them in your farmhouse.`, 3000); openAdopt(); };
   });
 }
 function nameNewAnimal(kind, hatched, done) {
@@ -1127,8 +1165,8 @@ Farm.prototype.makeAnimalsAgain = function () { for (const b of this.animals) { 
 function openChest(k) {
   const o = typeof k === 'string' ? S.objs[k] : k; o.items = o.items || {};
   const grid = (src, attr) => { const ids = Object.keys(src).filter(id => src[id] > 0); return ids.length ? '<div class="grid">' + ids.map(id => `<div class="cell" ${attr}="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}</div>`).join('') + '</div>' : '<p style="opacity:.7">Empty.</p>'; };
-  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p style="font-size:13px;opacity:.8">Tap to move a whole stack.</p><p><b>In the chest</b></p>${grid(o.items, 'data-out')}<p><b>Your bag</b></p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
-    $('mClose').onclick = closeModal;
+  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p style="font-size:13px;opacity:.8">Tap to move a whole stack.</p><p><b>In the chest</b></p>${grid(o.items, 'data-out')}${typeof k === 'string' ? `<p style="font-size:12px"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Fablemon may cook from this chest</label></p>` : ''}<p><b>Your bag</b></p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
+    $('mClose').onclick = closeModal; if ($('mCook')) $('mCook').onchange = e => { o.noCook = !e.target.checked; save(); };
     for (const c of document.querySelectorAll('[data-in]')) c.onclick = () => { const id = c.dataset.in; o.items[id] = (o.items[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); openChest(k); };
     for (const c of document.querySelectorAll('[data-out]')) c.onclick = () => { const id = c.dataset.out; addItem(id, o.items[id]); delete o.items[id]; save(); ui(); openChest(k); };
   });
@@ -1256,6 +1294,16 @@ function furnTextures(sc) {
   }
 }
 const HW = 10, HH = 8, HDX = Math.floor(HW / 2);
+// pets from the original game: adopt one at the animal stall and it lives in your farmhouse
+const PETS = {
+  bramble: { name: 'Bramble', kind: 'terrier', fee: 500, about: 'A scruffy terrier with boundless energy. Loves a kennel of his own.', beds: ['f_kennel', 'f_basket', 'f_windowseat'], mood: ['wags his whole body', 'rolls over for a tummy rub', 'licks your hand'], speed: 1.3 },
+  marmalade: { name: 'Marmalade', kind: 'tuxedo cat', fee: 500, about: 'A fluffy black-and-white tuxedo cat. Sleeps eighteen hours a day, preferably up high.', beds: ['f_cattree', 'f_windowseat', 'f_basket', 'f_sofa'], mood: ['purrs loudly', 'headbutts your hand', 'slow-blinks at you'], speed: 1 },
+  clover: { name: 'Clover', kind: 'lop rabbit', fee: 400, about: 'A soft cream lop. Shy at first, then follows you everywhere.', beds: ['f_basket', 'f_rug'], mood: ['twitches her nose', 'does a little hop', 'nuzzles your boot'], speed: 1 },
+  pip: { name: 'Pip', kind: 'ferret', fee: 400, about: 'A curious ferret who has to investigate every corner.', beds: ['f_basket', 'f_kennel'], mood: ['dooks happily', 'wriggles in your hands', 'steals your glove'], speed: 1.4 },
+  hazel: { name: 'Hazel', kind: 'hedgehog', fee: 300, about: 'A tiny, prickly hedgehog with a very big appetite.', beds: ['f_basket', 'f_terrarium'], mood: ['snuffles at your fingers', 'uncurls a little', 'squeaks softly'], speed: .7 },
+  puddle: { name: 'Puddle', kind: 'duckling', fee: 300, about: 'A fluffy duckling who thinks you might be its mum.', beds: ['f_basket', 'f_runner'], mood: ['peeps at you', 'waddles in a circle', 'tucks its head under your hand'], speed: .9 },
+};
+const myPets = () => (S.pets = S.pets || {});
 const furnTiles = f => { const F = FURN[f.id], out = []; for (let j = 0; j < F.h; j++) for (let i = 0; i < F.w; i++) out.push([f.x + i, f.y + j]); return out; };
 function showMorning(sc) {
   const [paid, died, ns, po] = window._morning; window._morning = null; const msg = [dateStr() + (S.weather === 'storm' ? ". A storm is blowing, but the crops are watered." : S.rain ? ". It's raining, so the crops are watered." : S.weather === 'snow' ? '. Snow is falling.' : '.')];
@@ -1265,7 +1313,7 @@ function showMorning(sc) {
 Object.assign(Farm.prototype, {
   tickClock(dt) {
     if (modalOpen() || this.sleeping) return; this.clockAcc = (this.clockAcc || 0) + dt;
-    while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) save(); }
+    while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) { save(); if (S.mon.job && this.cookJob && this.scene.key === 'farm') this.cookJob(); } }
       if (S.time >= 26 * 60) { this.sleep(true); break; } }
   },
   bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); },
@@ -1293,6 +1341,8 @@ class House extends Farm {
     this.mon = { x: this.p.x + 16, y: this.p.y, dir: 'up', act: null, inv: 0, t: 0 };
     this.mspr = this.add.sprite(0, 0, 'ember', 1).setOrigin(.5, 30 / 32).setVisible(!S.mon.job);
     this.makeGhost(); this.ghostImg.setTexture('fu_f_bed');
+    this.pets = Object.keys(myPets()).map((k, i) => { let x = 2 + i * 2, y = 4; for (let n = 0; n < 40 && !this.passable(x, y); n++) { x = Math.floor(rnd(0, HW)); y = Math.floor(rnd(2, HH)); }
+      const pt = { k, x: x * T + 8, y: y * T + 14, dir: 'down', t: rnd(0, 2) }; pt.spr = this.add.sprite(pt.x, pt.y, 'pet_' + k, 0).setOrigin(.5, 28 / 32); return pt; });
     this.cam = this.cameras.main; this.cam.setBounds(-200, -200, HW * T + 400, HH * T + 400); this.cam.setRoundPixels(true);
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
     this.applyZoom(); this.cam.centerOn(HW * T / 2, HH * T / 2 + 8);
@@ -1326,6 +1376,10 @@ class House extends Farm {
     if (h && ITEMS[h.id].furn) { const F = FURN[h.id], x = this.p.dir === 'left' ? fx - F.w + 1 : fx, y = this.p.dir === 'up' ? fy - F.h + 1 : fy;
       if (!this.canFurn(h.id, x, y)) return toast("There's no room for that there");
       return this.act('pick', 0, () => { S.furn.push({ id: h.id, x, y }); h.n--; if (!h.n) S.inv[S.sel] = null; this.drawFurn(); ui(); save(); }); }
+    const pet = (this.pets || []).find(q => Math.abs(q.x - (fx * T + 8)) < 12 && Math.abs(q.y - (fy * T + 14)) < 12);
+    if (pet) { const P = PETS[pet.k], d = myPets()[pet.k];
+      if (d.petted !== S.day) { d.petted = S.day; d.love = Math.min(1000, (d.love || 0) + 20); save(); }
+      const hrt = Math.floor((d.love || 0) / 200); return toast(`${P.name} ${P.mood[Math.floor(Math.random() * 3)]}. ${'♥'.repeat(hrt)}${'♡'.repeat(5 - hrt)}`); }
     if (!f) { if (h && ITEMS[h.id].eat) return eatHeld(); return; }
     const F = FURN[f.id];
     if (h && (h.id === 'axe' || h.id === 'pickaxe')) {
@@ -1361,7 +1415,19 @@ class House extends Farm {
     if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
     const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
     if (!S.mon.job) this.followMon(dt);
+    for (const q of this.pets || []) this.petWander(q, dt);
     this.updateGhost(); this.placeAll();
+    for (const q of this.pets || []) q.spr.setPosition(Math.round(q.x), Math.round(q.y)).setDepth(q.y);
+  }
+  petWander(q, dt) {
+    const P = PETS[q.k]; q.t -= dt;
+    if (q.t <= 0) { q.t = rnd(2, 5);
+      const bed = S.furn.find(f => P.beds.includes(f.id)); q.goal = null;
+      if (bed && Math.random() < .35) { const F = FURN[bed.id]; q.goal = [(bed.x + F.w / 2) * T, (bed.y + F.h) * T + (F.flat ? -4 : 12)]; q.nap = true; }
+      else if (Math.random() < .6) { const x = Math.floor(rnd(0, HW)), y = Math.floor(rnd(2, HH)); if (this.passable(x, y)) { q.goal = [x * T + 8, y * T + 14]; q.nap = false; } } }
+    if (q.goal) { const dx = q.goal[0] - q.x, dy = q.goal[1] - q.y, d = Math.hypot(dx, dy);
+      if (d < 2) q.goal = null; else { const sp = 22 * P.speed * dt; q.x += dx / d * Math.min(sp, d); q.y += dy / d * Math.min(sp, d); q.dir = this.dirOf(dx, dy, q.dir); q.spr.play('pet_' + q.k + '_walk_' + q.dir, true); return; } }
+    q.spr.play('pet_' + q.k + '_idle_' + q.dir, true);
   }
 }
 function openFurnChest(f) { f.items = f.items || {}; openChest(f); }
