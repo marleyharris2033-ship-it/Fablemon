@@ -1005,7 +1005,7 @@ const stick = { x: 0, y: 0, id: null };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; });
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
 
-  for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
+  for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || k.startsWith('ui_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const [b, k] of [['bHero', 'hero'], ['bMon', 'mon'], ['bCraft', 'craft'], ['bInfo', 'gear']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
   $('bInfo').addEventListener('click', info); $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu());
 })();
@@ -1169,7 +1169,7 @@ function kitMenu(o) {   // o: { btn, icon, title, size(tall) -> [w, h] in art pi
   const lay = () => { const tall = innerWidth < innerHeight * 1.15, [nw, nh] = o.size(tall);
     const k = Math.max(1.5, Math.min(4, Math.floor(Math.min(innerWidth * .97 / nw, innerHeight * .94 / nh) * 2) / 2));
     o.tall = tall; o.k = k; km.style.setProperty('--k', k); km.style.setProperty('--hi', 50 * Math.max(1, Math.round(k / 2)) + 'px'); pan.classList.toggle('tall', tall); };
-  o.draw = () => { pan.innerHTML = `<i class="spr tl"></i><i class="spr br"></i><div class="kh"><img class="kic" src="${ASSETS[o.icon]}" alt=""><div class="kplq">${o.title()}</div><button class="kx" data-act="close" title="Close"></button></div>${o.render(o.tall)}`; };
+  o.draw = () => { pan.innerHTML = `<div class="kh"><div class="kplq">${o.title()}</div><button class="kx" data-act="close" title="Close"></button></div>${o.render(o.tall)}`; };
   o.close = () => { if (o.busy) return; o.busy = true; removeEventListener('resize', o.rs); const d = o.delta();
     pan.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.1)`, opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
     km.classList.remove('dim'); setTimeout(() => { km.classList.remove('show'); pan.innerHTML = ''; KM = null; ui(); }, 200); };
@@ -1184,7 +1184,7 @@ function kitMenu(o) {   // o: { btn, icon, title, size(tall) -> [w, h] in art pi
 }
 const kBar = (cls, v, max, label) => `<div class="kbar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i><span>${label}</span></div>`;
 const kStars = (n, of) => `<span class="stars">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-const kSlot = (id, attrs = '', bg = '', n = 0) => `<div class="ks" ${attrs} style="--s:${cssUrl(bg || (id && rarity(id) ? 'mk_slot_' + rarity(id) : 'mk_slot'))}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">${n > 1 ? `<b>${n}</b>` : ''}` : ''}</div>`;
+const kSlot = (id, attrs = '', bg = '', n = 0) => `<div class="ks" ${attrs} style="--s:${cssUrl(bg || (id && rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot'))}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">${n > 1 ? `<b>${n}</b>` : ''}` : ''}</div>`;
 // a picture of something on a canvas, scaled up by whole pixels and turned into an <img>
 function kPic(draw, w, h, scale) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; draw(g);
   const d = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -1207,9 +1207,9 @@ function monPic(sp, maxH) {   // the Fablemon's front-facing walk frame
 function heroMenu() {
   let pick = null;
   const H = S.hero, GL = { head: 'g_head', body: 'g_body', feet: 'g_feet', hand: 'g_hand', charm: 'g_charm' };
-  const eqs = sl => { const id = S.equip[sl]; return `<div class="ks" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'mk_slot_sel' : id && rarity(id) ? 'mk_slot_' + rarity(id) : 'mk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<img class="g" src="${ASSETS['mk_' + GL[sl]]}">`}</div>`; };
+  const eqs = sl => { const id = S.equip[sl]; return `<div class="ks" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : 'ui_eq_' + sl)}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; };
   const hw = () => { const h = held(); return h && ITEMS[h.id].weapon ? h.id : null; };
-  const weap = () => { const id = hw(); return `<div class="ks" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'mk_slot_sel' : 'mk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<img class="g" src="${ASSETS.mk_g_weapon}">`}</div>`; };
+  const weap = () => { const id = hw(); return `<div class="ks" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'ui_slot_sel' : id ? 'ui_slot' : 'ui_eq_weapon')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; };
   const stat = k => `<div class="st"><img src="${ASSETS['sk_' + HSK[k]]}"><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="kp" data-k="pt" data-st="${k}" title="Add a point"></button>` : ''}</div>`;
   const info = () => {
     if (!pick) return `<small>${H.pts ? `<span class="pts">${H.pts} point${H.pts > 1 ? 's' : ''} to spend.</span> ` : ''}Tap a slot to see what's there and change it. Strength: more damage. Vitality: more health. Defence: less damage taken. Agility: attack and dodge more often.</small>`;
@@ -1220,7 +1220,7 @@ function heroMenu() {
   kitMenu({ btn: 'bHero', icon: 'ui_top_hero', title: () => 'You',
     size: tall => tall ? [176, 300] : [300, 178],
     render: tall => {
-      const pic = `<div class="kin pic" style="width:calc(58*var(--u));height:calc(${tall ? 70 : 84}*var(--u))"><div class="gr"></div>${heroPic()}</div>`;
+      const pic = `<div class="kin pic" style="width:calc(66*var(--u));height:calc(${tall ? 78 : 90}*var(--u))"><div class="gr"></div>${heroPic()}</div>`;
       const left = `<div style="display:flex;gap:calc(3*var(--u));align-items:center;justify-content:center"><div style="display:grid;gap:calc(2*var(--u))">${['head', 'body', 'feet'].map(eqs).join('')}</div>${pic}<div style="display:grid;gap:calc(2*var(--u))">${eqs('hand')}${eqs('charm')}${weap()}</div></div>`;
       const right = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));flex:1;min-width:calc(${tall ? 150 : 140}*var(--u))">
         <div class="row2" style="justify-content:space-between"><b>Level ${H.lv}</b><small>Defence ${heroDef()}</small></div>
@@ -1241,7 +1241,7 @@ function monMenu() {
   kitMenu({ btn: 'bMon', icon: 'ui_top_mon', title: () => S.mon.name,
     size: tall => tall ? [176, 300] : [292, 172],
     render: tall => { const sp = monSp(), P = SP(), R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
-      const pic = `<div class="kin pic" style="width:calc(${tall ? 150 : 100}*var(--u));height:calc(${tall ? 74 : 70}*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, tall ? 56 : 52)}</div></div>`;
+      const pic = `<div class="kin pic" style="width:calc(${tall ? 156 : 104}*var(--u));height:calc(${tall ? 80 : 76}*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, tall ? 56 : 52)}</div></div>`;
       const jobTxt = `<small>${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} area. ${j ? "It's working, so it won't fight." : 'Choose "Work here" and it looks after the ground around you.'}</small>`;
       const left = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));align-items:center;${tall ? '' : 'width:calc(100*var(--u))'}">${pic}<small style="text-align:center"><b>${P.name}</b> · ${P.type} · <img src="${ASSETS['sk_' + P.role]}" style="width:calc(8*var(--u));height:calc(8*var(--u));vertical-align:middle"> ${R.name}${bond ? ' · ' + '♥'.repeat(bond) : ''}</small>${tall ? '' : jobTxt}</div>`;
       const right = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));flex:1;min-width:calc(150*var(--u))">
@@ -1265,8 +1265,8 @@ function openCraft() {
   kitMenu({ btn: 'bCraft', icon: 'ui_top_craft', title: () => 'Crafting',
     size: tall => tall ? [172, 318] : [318, 178],
     render: tall => { const L = list(); if (!L.some(([, i]) => i === craftPick)) craftPick = L.length ? L[0][1] : -1;
-      const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<div class="ks" data-k="cat" data-i="${i}" title="${nm}" style="--s:${cssUrl(i === craftTab ? 'mk_slot_sel' : 'mk_slot')}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}</div>`; }).join('');
-      const grid = L.map(([r, i]) => `<div class="ks${can(r) ? '' : ' no'}" data-k="r" data-i="${i}" title="${itemName(r.out)}" style="--s:${cssUrl(i === craftPick ? 'mk_slot_sel' : rarity(r.out) ? 'mk_slot_' + rarity(r.out) : 'mk_slot')}"><img src="${ASSETS[itemIcon(r.out)]}">${r.n > 1 ? `<b>${r.n}</b>` : ''}</div>`).join('');
+      const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<div class="ks" data-k="cat" data-i="${i}" title="${nm}" style="--s:${cssUrl(i === craftTab ? 'ui_slot_sel' : 'ui_slot')}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}</div>`; }).join('');
+      const grid = L.map(([r, i]) => `<div class="ks${can(r) ? '' : ' no'}" data-k="r" data-i="${i}" title="${itemName(r.out)}" style="--s:${cssUrl(i === craftPick ? 'ui_slot_sel' : rarity(r.out) ? 'ui_slot_' + rarity(r.out) : 'ui_slot')}"><img src="${ASSETS[itemIcon(r.out)]}">${r.n > 1 ? `<b>${r.n}</b>` : ''}</div>`).join('');
       const r = RECIPES[craftPick], it = r && ITEMS[r.out];
       const det = r ? `<div class="row2" style="flex-wrap:nowrap"><div class="big"><img src="${ASSETS[itemIcon(r.out)]}"></div><div><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><br><small>${it.desc || ''}</small></div></div>
         <div class="kin">${Object.entries(r.need).map(([id, n]) => { const have = S.bag[id] || 0; return `<div class="need"><img src="${ASSETS[itemIcon(id)]}"><span style="flex:1">${itemName(id)}</span><span class="${have >= n ? 'ok' : 'lack'}">${Math.min(have, 999)}/${n}</span></div>`; }).join('')}</div>
@@ -1285,7 +1285,7 @@ function openCraft() {
 }
 function nameMon(done) {
   const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
-    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
+    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;width:auto;height:auto;max-height:64px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
   modal(`<h2>Choose your partner</h2><p>Three young Fablemon peek out from behind Hollis. Which one comes home with you?</p>
     <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
     <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>
