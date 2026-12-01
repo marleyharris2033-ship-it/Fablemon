@@ -98,6 +98,7 @@ class Farm extends Phaser.Scene {
   preload() {
     for (const [k, v] of Object.entries(ASSETS)) {
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
+      else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k === 'farmer') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k === 'cow') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 48 });
       else if (k === 'henW' || k === 'henB') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
@@ -181,6 +182,7 @@ class Farm extends Phaser.Scene {
       A.create({ key: 'f_dig_' + d, frames: fr(5, d, 9), frameRate: 17, repeat: 0 });
       A.create({ key: 'f_water_' + d, frames: fr(7, d, 14), frameRate: 24, repeat: 0 });
       A.create({ key: 'f_chop_' + d, frames: fr(9, d, 10), frameRate: 20, repeat: 0 });
+      A.create({ key: 'f_mine_' + d, frames: Array.from({ length: 10 }, (_, i) => ({ key: 'farmer_mine', frame: DIR[d] * 10 + i })), frameRate: 20, repeat: 0 });
     }
     const ER = { down: 0, left: 1, right: 2, up: 3 }, ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: 'ember', frame: row * 4 + i }));
     for (const d of Object.keys(ER)) { A.create({ key: 'e_walk_' + d, frames: ef(ER[d]), frameRate: 7, repeat: -1 }); A.create({ key: 'e_atk_' + d, frames: ef(4 + ER[d]), frameRate: 12, repeat: 0 }); }
@@ -236,14 +238,14 @@ class Farm extends Phaser.Scene {
     if (d) {
       const D = DEBRIS[d.k];
       if (tool !== D.tool) return toast({ axe: 'Use the axe on that', pickaxe: 'Use the pickaxe on that', scythe: 'Use the scythe on that' }[D.tool]);
-      return this.act(tool === 'scythe' ? 'pick' : 'chop', tool === 'scythe' ? 0 : 2, () => this.hit(d));
+      return this.act(tool === 'scythe' ? 'pick' : tool === 'pickaxe' ? 'mine' : 'chop', tool === 'scythe' ? 0 : 2, () => this.hit(d));
     }
     if (tool === 'hoe') {
       if (s) return toast('This soil is already dug');
       if (blocked(fx, fy) || ter[fy][fx] || (fx >= MEADOW.x0 && fy >= MEADOW.y0)) return toast('You can only dig the grass on your farm');
       return this.act('dig', 2, () => { S.soil[k] = { w: S.rain, c: null }; this.drawSoil(k); save(); });
     }
-    if (tool === 'pickaxe' && s && !s.c) return this.act('chop', 2, () => { delete S.soil[k]; this.drawSoil(k); save(); });
+    if (tool === 'pickaxe' && s && !s.c) return this.act('mine', 2, () => { delete S.soil[k]; this.drawSoil(k); save(); });
     if (tool === 'can') {
       if (!s) return toast('Water dug soil');
       if (!S.water) return toast('Your can is empty. Fill it at the pond or the well');
@@ -257,7 +259,7 @@ class Farm extends Phaser.Scene {
       if (!CROPS[c].seasons.includes(seasonIdx(S.day))) return toast(CROPS[c].name + ' won\'t grow in ' + SEASONS[seasonIdx(S.day)]);
       return this.act('pick', 0, () => { S.seeds[c]--; if (!S.seeds[c]) delete S.seeds[c]; s.c = { t: c, g: 0 }; this.drawSoil(k); ui(); save(); });
     }
-    return this.act(tool === 'scythe' ? 'pick' : tool === 'can' ? 'water' : tool === 'hoe' ? 'dig' : 'chop', 0, () => {});
+    return this.act(tool === 'scythe' ? 'pick' : tool === 'can' ? 'water' : tool === 'hoe' ? 'dig' : tool === 'pickaxe' ? 'mine' : 'chop', 0, () => {});
   }
   act(kind, cost, done) {
     const p = this.p;

@@ -13,6 +13,8 @@ def L(p): return Image.open(p).convert('RGBA')
 
 A = {}
 A['terrain'] = uri(L(f'{P}/1_Terrains_16x16.png'))
+# pickaxe swing: the user's ChatGPT edit of the axe swing, snapped to native pixels (art_private/pilot/pickaxe_native.png)
+A['farmer_mine'] = uri(L(os.path.join(ROOT, 'art_private', 'pilot', 'pickaxe_native.png')))
 A['farmer'] = uri(L(f'{P}/Characters_16x16/Farmer_1_16x16.png').crop((0, 0, 56 * 48, 10 * 64)))
 A['cow'] = uri(L(f'{P}/Animals_16x16/Cows/Cow_16x16.png'))
 A['henW'] = uri(L(f'{P}/Animals_16x16/Chickens_and_Roosters/Chicken_White_16x16.png'))
