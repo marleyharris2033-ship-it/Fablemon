@@ -63,6 +63,27 @@ A['i_stone'] = uri(pix([
  '................', '................', '................', '......oooo......', '....oocccboo....', '...ocllccbbao...',
  '..ocllcccbbbao..', '..occcccbbbaao..', '.ocbcccbbbbaao..', '.obbbbbbbbaaaao.', '.oabbbbbaaaaado.', '..oaaaaaaaaddo..',
  '...ooddddddoo...', '.....oooooo.....', '................', '................'], PAL))
+
+# ---- farm buildings, placeables, animals' things (1 Dec 2026) ----
+A['fences'] = uri(L(f'{P}/2_Fences_16x16.png'))
+for k, f in {'barn': 'Barn_Small', 'coop': 'Chicken_Coop', 'bench': 'Woodwork_Crafting_Table', 'chest2': 'Trunk_Closed_2', 'sprinkler': 'Sprinkler',
+             'manger_f': 'Hay_Manger_Horizontal_Full', 'manger_e': 'Hay_Manger_Horizontal_Empty', 'crate': 'Box_Single', 'animal_stand': 'Market_Stand_Yellow_Small',
+             'sign': 'Sign_1', 'i_hay': 'Hay_Fresh_Pile_Small', 'compost': 'Crate_Dark_Brown_Empty', 'beehive': 'Wood_Box_Woodwork_Crafting_Table',
+             'fishhut': 'Fish_Sign_Market_Stand', 'i_milk_can': 'Milk_Can_1', 'egg_big': 'Egg_Big'}.items():
+    A[k] = uri(L(f'{SF}/Props_and_Buildings_16x16/{f}_16x16.png'))
+for k, f in {'i_minnow': 'Blue_Fish', 'i_brook_trout': 'Green_Fish', 'i_silver_perch': 'Orange_Fish'}.items():
+    A[k] = uri(L(f'{SF}/Pickup_Items_16x16/Pickup_Fishing_{f}_16x16.png'))
+for k, f in {'sap_oak': 'Tree_Oak_Green_Small', 'sap_pine': 'Tree_Pine_Green_Small'}.items():
+    A[k] = uri(L(f'{SF}/Trees_16x16/{f}_16x16.png'))
+for k, f in {'i_egg': 'Food_Egg', 'i_milk': 'Tools_Bucket_Milk', 'i_fertiliser': 'Food_Grain_Bag'}.items():
+    A[k] = uri(L(f'{ICO}/Icons_16x16_{f}.png'))
+fs = L(f'{P}/2_Fences_16x16.png'); A['i_fence'] = uri(fs.crop((11 * 16, 3 * 16, 12 * 16, 4 * 16)))
+A['i_path'] = uri(L(f'{P}/1_Terrains_16x16.png').crop((16, 16, 32, 32)))
+# placeholder (no pack art): honey jar in the project palette
+A['i_honey'] = uri(pix([
+ '................', '................', '.....oooooo.....', '....owwWWwwo....', '.....oooooo.....', '....oYYYYYYo....',
+ '...oYyyYYYYYo...', '...oYyYYYYYYo...', '...oYYYYYYYgo...', '...oYYYYYYggo...', '...oYYYYYgggo...', '....oggggggo....',
+ '.....oooooo.....', '................', '................', '................'], dict(PAL, Y=(242, 178, 43), y=(255, 226, 120), g=(201, 130, 33))))
 A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
