@@ -24,7 +24,10 @@ crops = Image.new('RGBA', (112, 32 * len(CROP_ROWS)))
 for r, n in enumerate(CROP_ROWS):
     s = L(f'{P}/Crops_Growth_16x16/{n}_Growth_Stages_16x16.png'); h = 32 if s.height >= 64 else 16
     crops.paste(s.crop((0, 0, 112, h)), (0, r * 32 + 32 - h))
-A['crops'] = uri(crops)
+_c2 = Image.open(os.path.join(ROOT, 'art', 'farm_batch2', '13_crops.png')).convert('RGBA')
+crops2 = Image.new('RGBA', (112, 32 * (len(CROP_ROWS) + 3))); crops2.paste(crops, (0, 0))
+for i in range(3): crops2.paste(_c2.crop((0, i * 32, 112, i * 32 + 32)), (0, (len(CROP_ROWS) + i) * 32))
+A['crops'] = uri(crops2)
 for k, f in {'house': 'Props_and_Buildings_16x16/Farmer_House_1', 'chest': 'Props_and_Buildings_16x16/Trunk_Closed_1',
              'well': 'Props_and_Buildings_16x16/Well_Usable', 'scarecrow': 'Props_and_Buildings_16x16/Scarecrow',
              'rock': 'Props_and_Buildings_16x16/Rock_Medium', 'treeA': 'Trees_16x16/Tree_Oak_Brown_Big',
@@ -205,7 +208,33 @@ A['i_stone_helm'] = ic(['................', '................', '.....oooooo....
 A['i_fiber_tunic'] = ic(['................', '...ooo....ooo...', '..oyyyooooyyyo..', '.oyyyyyyyyyyyyo.', '.oyyoyyyyyyoyyo.', '..ooyyyyyyyyoo..', '...oyyyyyyyyo...', '...oyyyyyyyyo...', '...okkkkkkkko...', '...oyyyyyyyyo...', '...oyyyyyyyyo...', '...oooooooooo...', '................', '................', '................', '................'])
 A['i_bark_armour'] = ic(['................', '...ooo....ooo...', '..okkkooookkko..', '.okwkkkkkkkkwko.', '.okkokwwwwkokko.', '..ookkkkkkkkoo..', '...okwkkkkwko...', '...okkkwwkkko...', '...omdddddddo...', '...okkwkkwkko...', '...okkkkkkkko...', '...oooooooooo...', '................', '................', '................', '................'])
 A['i_fiber_boots'] = ic(['................', '................', '................', '................', '...ooo....ooo...', '...oyo....oyo...', '...oyo....oyo...', '...oyo....oyo...', '...oyoo...oyoo..', '..oyyyyo.oyyyyo.', '..okkkko.okkkko.', '..oooooo.oooooo.', '................', '................', '................', '................'])
-A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
+# ---- Fablemon masters (Art Bible s.7): Emberkin's line and the wild ones; 4 columns x 10 rows, cell size per sheet ----
+for n in ('emberkin', 'cinderclaw', 'blazeback', 'cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'):
+    A['mon_' + n] = uri(L(os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')))
+
+# ---- batch 2 (the user's ChatGPT sheets, 1 Dec 2026), native and on the palette: masters in art/farm_batch2 ----
+B2 = os.path.join(ROOT, 'art', 'farm_batch2'); FJ2 = json.load(open(os.path.join(B2, 'frames.json')))
+def cut2(sheet, name): x, y, w, h = FJ2[sheet][name]; return L(os.path.join(B2, sheet)).crop((x, y, x + w, y + h))
+A['farmer_sword'] = uri(L(os.path.join(B2, '01_farmer_sword.png')))
+rg = L(os.path.join(B2, '02_farmer_ranged.png')); A['farmer_sling'] = uri(rg.crop((0, 0, 480, 256))); A['farmer_staff'] = uri(rg.crop((0, 256, 480, 512)))
+A['fx'] = uri(L(os.path.join(B2, '05_combat_effects.png'))); A['fx_pebble'] = uri(cut2('05_combat_effects.png', 'pebble_shot_01'))
+WMAP = {'wooden_sword': 'wood_sword'}
+for n in FJ2['03_weapons.png']: A['i_' + WMAP.get(n, n)] = uri(cut2('03_weapons.png', n))
+for n in FJ2['04_armour.png']: A['i_' + n] = uri(cut2('04_armour.png', n))
+for n in FJ2['10_skills.png']: A['sk_' + n] = uri(cut2('10_skills.png', n))
+for n in FJ2['11_mining.png']: A[('o_' if n.endswith('_rock') or n in ('mine_entrance', 'minecart', 'ladder_down') else 'i_') + n] = uri(cut2('11_mining.png', n))
+for n in FJ2['12_fishing.png']: A['i_' + n] = uri(cut2('12_fishing.png', n))
+for n in FJ2['14_foraging.png']: A[('o_' if n.endswith('_bush') else 'i_') + ('wild_feather' if n == 'feather' else n)] = uri(cut2('14_foraging.png', n))
+for n in FJ2['15_village.png']: A['o_' + n] = uri(cut2('15_village.png', n))
+for n in FJ2['16_interiors.png']: A['in_' + n] = uri(cut2('16_interiors.png', n))
+def meal2(icon):
+    im = Image.new('RGBA', (16, 16)); d = ImageDraw.Draw(im); d.ellipse([0, 8, 15, 15], fill=INKc); d.ellipse([1, 9, 14, 14], fill=FW)
+    im.alpha_composite(cut2('13_crops.png', icon).resize((12, 12), Image.NEAREST), (2, 0)); return im
+A['i_jacket_potato'] = uri(meal2('potato'))   # placeholder plate until there's meal art
+vs = Image.new('RGBA', (16, 16)); dv = ImageDraw.Draw(vs); dv.ellipse([0, 5, 15, 15], fill=INKc); dv.ellipse([1, 6, 14, 14], fill=WD); dv.ellipse([2, 6, 13, 10], fill=(208, 138, 58, 255)); dv.rectangle([5, 7, 6, 8], fill=G3); dv.rectangle([9, 7, 10, 8], fill=FR)
+A['i_veg_soup'] = uri(vs)                       # placeholder bowl
+for c in ('potato', 'cabbage', 'strawberry'):
+    A['i_' + c] = uri(cut2('13_crops.png', c)); A['i_s_' + c] = uri(cut2('13_crops.png', c + '_seed_bag'))
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
 html = open(os.path.join(ROOT, 'demo', 'template.html')).read()
