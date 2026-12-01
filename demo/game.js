@@ -506,6 +506,7 @@ class Farm extends Phaser.Scene {
       const n = '1234567890-='.indexOf(ev.key); if (n >= 0) select(n);
       if (ev.key === 'k' || ev.key === 'K' || ev.key === 'Shift') this.heroDodge();
       if (ev.key === 'j' || ev.key === 'J') this.attack();
+      if (ev.key === 'm' || ev.key === 'M') openMap();
     });
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light();
     this.startGuide();
@@ -1006,8 +1007,8 @@ const stick = { x: 0, y: 0, id: null };
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || k.startsWith('ui_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
-  for (const [b, k] of [['bHero', 'hero'], ['bMon', 'mon'], ['bCraft', 'craft'], ['bInfo', 'gear']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
-  $('bInfo').addEventListener('click', info); $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu());
+  for (const [b, k] of [['bHero', 'hero'], ['bMon', 'mon'], ['bCraft', 'craft'], ['bMap', 'map'], ['bInfo', 'gear']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
+  $('bInfo').addEventListener('click', info); $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu()); $('bMap').addEventListener('click', () => openMap());
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -1282,6 +1283,74 @@ function openCraft() {
       if (k === 'make') { const r = RECIPES[craftPick]; if (!r) return; if (!can(r)) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
         for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); }
       const sc = $('kpan').querySelectorAll('.scr'), keep = [...sc].map(s => [s.scrollLeft, s.scrollTop]); KM.draw(); $('kpan').querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); } });
+}
+// ---------- the valley map: drawn from the world itself, 3 pixels a tile, in the backpack frame; drag to look around ----------
+let mapZoom = 2;
+function drawValley() {
+  const P = 3, c = document.createElement('canvas'); c.width = W * P; c.height = H * P; const g = c.getContext('2d');
+  const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); }, box = (tx, ty, w, h, col) => { g.fillStyle = col; g.fillRect(tx * P, ty * P, w * P, h * P); };
+  const isW = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ter[y][x] === 2;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = ter[y][x], X = x * P, Y = y * P, k = x + ',' + y;
+    if (t === 2) { box(x, y, 1, 1, '#3CA3B2'); if ((x * 7 + y * 3) % 9 === 0) px(X + 1, Y + 1, '#5BC9D2');
+      for (const [dx, dy, ex, ey, w, h] of [[0, -1, 0, 0, P, 1], [0, 1, 0, P - 1, P, 1], [-1, 0, 0, 0, 1, P], [1, 0, P - 1, 0, 1, P]]) if (!isW(x + dx, y + dy)) { g.fillStyle = '#34555D'; g.fillRect(X + ex, Y + ey, w, h); } continue; }
+    if (t === 1 || S.paths[k]) { box(x, y, 1, 1, '#E6AE55'); if ((x + y * 5) % 7 === 0) px(X + 1, Y + 2, '#CA8854'); }
+    else { box(x, y, 1, 1, ((x >> 1) + (y >> 1)) % 2 ? '#53A65D' : '#4FA05A'); if ((x * 13 + y * 7) % 11 === 0) px(X + 1, Y + 1, '#479757'); }
+    const s = S.soil[k]; if (s) { box(x, y, 1, 1, s.w ? '#6B4B30' : '#7B5B3A'); if (s.c) px(X + 1, Y + 1, '#9BC246'); }
+  }
+  const tree = (x, y) => { const X = x * P - 1, Y = y * P - 2; g.fillStyle = '#1A5249'; g.fillRect(X, Y + 1, 5, 4); g.fillRect(X + 1, Y, 3, 6); g.fillStyle = '#268B49'; g.fillRect(X + 1, Y + 1, 3, 3); px(X + 1, Y + 1, '#49A92F'); };
+  for (const d of DEB) { if (d.gone || (S.cleared && S.cleared[d.x + ',' + d.y])) continue; const X = d.x * P, Y = d.y * P;
+    if (DEBRIS[d.k].tree) tree(d.x, d.y);
+    else if (/rock|pebble|boulder/.test(d.k)) { g.fillStyle = '#716467'; g.fillRect(X + (d.k === 'boulder' ? 0 : 1), Y + 1, d.k === 'boulder' ? 3 : 2, 2); px(X + 1, Y + 1, '#B69C85'); }
+    else if (d.k === 'bush') { g.fillStyle = '#268B49'; g.fillRect(X, Y + 1, 3, 2); }
+    else if (d.k === 'stump') { g.fillStyle = '#6B5052'; g.fillRect(X + 1, Y + 1, 2, 2); }
+    else px(X + 1, Y + 1, '#37854E'); }
+  for (const [x, y] of BORDER) tree(x, y);
+  for (const k of Object.keys(S.objs || {})) { const [x, y] = k.split(',').map(Number); g.fillStyle = '#A85F46'; g.fillRect(x * P, y * P, 2, 2); }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (fenceAt(x, y)) { g.fillStyle = '#B5754D'; g.fillRect(x * P, y * P + 1, P, 1); }
+  // buildings: a roof and a front wall
+  const house = (x, y, w, h, roof, wall) => { box(x, y, w, h, '#3A3A50'); g.fillStyle = roof; g.fillRect(x * P + 1, y * P + 1, w * P - 2, Math.ceil(h * .55) * P); g.fillStyle = wall; g.fillRect(x * P + 1, (y + Math.ceil(h * .55)) * P + 1, w * P - 2, (h - Math.ceil(h * .55)) * P - 2); };
+  house(HOUSE.x, HOUSE.y + 1, 8, 9, '#A14F44', '#DAA463');
+  for (const k of Object.keys(SITES)) if (S[k] && S[k].built) { const st = SITES[k]; house(st.solid[0], st.solid[1] - 2, st.solid[2], st.solid[3] + 2, '#943C3F', '#C18452'); }
+  box(BIN.x, BIN.y, 2, 1, '#6B5052'); box(WELL.x, WELL.y + 1, 3, 1, '#978072'); box(STAND.x, STAND.y, 3, 2, '#C18452'); box(STAND.x, STAND.y, 3, 1, '#CB2A2A');
+  // the plaza stones and the Rootgate
+  for (const [x, y, k] of RUINS) box(x, y, k === 'o_wall' ? 4 : 1, 1, '#978072');
+  { const R = ROOTGATE, cx = (R.x + R.w / 2) * P, cy = (R.y + 3) * P;
+    for (const [r, col] of [[15, '#1A5249'], [13, '#17704B'], [10, '#268B49']]) { g.fillStyle = col; g.beginPath(); for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2, rr = r + (a % 2 ? 1 : -1); g.lineTo(Math.round(cx + Math.cos(an) * rr * 1.2), Math.round(cy + Math.sin(an) * rr)); } g.fill(); }
+    px(Math.round(cx - 6), Math.round(cy - 5), '#64B63B'); px(Math.round(cx + 5), Math.round(cy - 3), '#7FE0C8'); px(Math.round(cx - 3), Math.round(cy + 4), '#7FE0C8');
+    g.fillStyle = '#6B5052'; g.fillRect(R.door[0] * P - 3, (R.y + 5) * P, 9, (R.h - 5) * P); g.fillStyle = '#1F2A34'; g.fillRect(R.door[0] * P - 1, (R.y + 6) * P, 5, (R.h - 6) * P); px(R.door[0] * P + 1, (R.y + 7) * P, '#7FE0C8'); }
+  // the town ground: a dashed gold edge
+  g.fillStyle = 'rgba(242,178,43,.9)';
+  for (let x = TOWN.x0 * P; x < TOWN.x1 * P; x += 6) { g.fillRect(x, TOWN.y0 * P, 3, 1); g.fillRect(x, TOWN.y1 * P, 3, 1); }
+  for (let y = TOWN.y0 * P; y < TOWN.y1 * P; y += 6) { g.fillRect(TOWN.x0 * P, y, 1, 3); g.fillRect(TOWN.x1 * P, y, 1, 3); }
+  return c.toDataURL();
+}
+function openMap() {
+  if (modalOpen() || bagOpen()) return;
+  const P = 3, inside = scene && scene.scene.key !== 'farm', me = inside ? [DOOR.x, DOOR.y + 1] : [scene.p.tx, scene.p.ty];
+  const mon = !inside && scene.mon ? [Math.floor(scene.mon.x / T), Math.floor(scene.mon.y / T)] : null;
+  const img = drawValley();
+  const PLACES = [['Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y - 1.5, 'mbig'], ['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'mbig'],
+    ['Trader and Hollis', STAND.x + 1.5, STAND.y + 3.5], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'mwild'])];
+  const pin = ([x, y], cls) => `<i class="mpin ${cls}" style="left:${(x + .5) * P}px;top:${(y + .5) * P}px"></i>`;
+  kitMenu({ btn: 'bMap', icon: 'ui_top_map', title: () => 'The valley',
+    size: tall => tall ? [176, 300] : [330, 176],
+    render: tall => `<div class="kin"><div class="mapv scr" style="width:calc(${tall ? 148 : 300}*var(--u));height:calc(${tall ? 236 : 128}*var(--u))">
+        <div class="mapz" style="width:${W * P * mapZoom}px;height:${H * P * mapZoom}px"><div class="mapin" style="transform:scale(${mapZoom})"><img src="${img}" style="width:${W * P}px;height:${H * P}px">${pin(me, 'me')}${mon ? pin(mon, 'mon') : ''}</div>
+        ${PLACES.map(([n, x, y, c]) => `<span class="mlab ${c || ''}" style="left:${x * P * mapZoom}px;top:${y * P * mapZoom}px">${n}</span>`).join('')}</div></div></div>
+      <div class="row2"><small style="flex:1">${inside ? "You're indoors: the marker shows the farmhouse door." : 'Drag to look around. The gold dashes mark where your town will grow.'}</small><button class="kb" data-k="z" data-z="-1">−</button><button class="kb" data-k="z" data-z="1">+</button><button class="kb go" data-k="me">Find me</button></div>`,
+    click: el => { const v = $('kpan').querySelector('.mapv');
+      if (el.dataset.k === 'z') { const old = mapZoom, cx = (v.scrollLeft + v.clientWidth / 2) / old, cy = (v.scrollTop + v.clientHeight / 2) / old;
+        mapZoom = Math.max(1, Math.min(4, mapZoom + +el.dataset.z)); if (mapZoom === old) return; KM.draw(); const v2 = $('kpan').querySelector('.mapv'); v2.scrollLeft = cx * mapZoom - v2.clientWidth / 2; v2.scrollTop = cy * mapZoom - v2.clientHeight / 2; KM.wireMap(); }
+      if (el.dataset.k === 'me') centre(); } });
+  const centre = () => { const v = $('kpan').querySelector('.mapv'); if (!v) return; v.scrollLeft = (me[0] + .5) * P * mapZoom - v.clientWidth / 2; v.scrollTop = (me[1] + .5) * P * mapZoom - v.clientHeight / 2; };
+  // drag to pan (mouse and touch)
+  KM.wireMap = () => { const v = $('kpan').querySelector('.mapv'); if (!v) return; let d = null;
+    v.onpointerdown = e => { d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); };
+    v.onpointermove = e => { if (!d) return; v.scrollLeft = d.l - (e.clientX - d.x); v.scrollTop = d.t - (e.clientY - d.y); };
+    v.onpointerup = v.onpointercancel = () => { d = null; }; };
+  const rd = KM.draw; KM.draw = () => { rd(); KM.wireMap(); }; KM.wireMap(); centre();
+  const rs = KM.rs; removeEventListener('resize', rs); KM.rs = () => { rs(); KM.wireMap(); centre(); }; addEventListener('resize', KM.rs);
 }
 function nameMon(done) {
   const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];

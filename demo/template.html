@@ -135,6 +135,13 @@ input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid 
 #kpan .kg{display:grid;justify-content:center;grid-template-columns:repeat(var(--c),calc(20*var(--u)));gap:calc(1*var(--u));align-content:start}
 #kpan .need{display:flex;align-items:center;gap:calc(2*var(--u));font-weight:700}#kpan .need img{width:calc(16*var(--u));height:calc(16*var(--u))}#kpan .need .ok{color:#9BC246}#kpan .need .lack{color:#F27A6A}
 #kpan .big{width:calc(40*var(--u));height:calc(40*var(--u));background:var(--ui-slot_sel) 0 0/100% 100%;display:grid;place-items:center;flex:none}#kpan .big img{width:calc(32*var(--u));height:calc(32*var(--u))}
+#kpan .mapv{position:relative;overflow:auto;touch-action:none;cursor:grab;background:#1A5249;scrollbar-width:none}#kpan .mapv::-webkit-scrollbar{display:none}
+#kpan .mapz{position:relative;margin:auto}#kpan .mapin{position:absolute;left:0;top:0;transform-origin:0 0}#kpan .mapin img{display:block;image-rendering:pixelated;max-width:none}
+#kpan .mlab{position:absolute;transform:translate(-50%,-50%);font:700 12px/1 Fable,Georgia,serif;color:#FFF6DD;white-space:nowrap;pointer-events:none;text-shadow:0 0 2px #1e1418,0 0 2px #1e1418,0 0 3px #1e1418}
+#kpan .mlab.mbig{font-size:14px;color:#FCE7A8}#kpan .mlab.mwild{font-size:11px;color:#C9F0A0}
+#kpan .mpin{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;border:1px solid #1e1418;background:#F8D239;box-sizing:border-box}
+#kpan .mpin.me{width:6px;height:6px;margin:-3px 0 0 -3px;background:#CB2A2A;animation:mpin 1s ease-in-out infinite}#kpan .mpin.mon{background:#5BC9D2}
+@keyframes mpin{50%{transform:scale(1.5)}}
 #topR .sq img{width:100%;height:100%;image-rendering:pixelated;object-fit:contain;pointer-events:none}
 /* the general pop-up and its buttons use the same kit */
 #modal .panel.kit{border:0;border-style:solid;border-width:32px;border-image-source:var(--ui-panel);border-image-slice:16 fill;border-radius:0;box-shadow:none;background:none;padding:0 4px 4px;color:#F4E8CC}
@@ -147,7 +154,7 @@ input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid 
 </head>
 <body>
 <div id="top"><div id="clock" class="panel"><div id="dateT">Mon. 1 Spring</div><div id="timeT">6:00 am</div><div class="gl"><i></i><span id="goldN">0</span></div><div class="hpr"><b id="heroLv">Lv 1</b><span class="bar hb"><i id="heroHp"></i></span><span class="bar mb"><i id="monHp"></i></span></div></div></div>
-<div id="topR"><div id="bHero" class="panel sq" title="You">⚔</div><div id="bMon" class="panel sq" title="Your Fablemon">🐾</div><div id="bCraft" class="panel sq" title="Craft">🔨</div><div id="bBag" class="panel sq" title="Bag">🎒</div><div id="bInfo" class="panel sq" title="Settings and help">i</div></div>
+<div id="topR"><div id="bHero" class="panel sq" title="You">⚔</div><div id="bMon" class="panel sq" title="Your Fablemon">🐾</div><div id="bCraft" class="panel sq" title="Craft">🔨</div><div id="bBag" class="panel sq" title="Bag">🎒</div><div id="bMap" class="panel sq" title="Map">M</div><div id="bInfo" class="panel sq" title="Settings and help">i</div></div>
 <div id="energy" class="panel"><i id="enFill"></i><b>E</b></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
