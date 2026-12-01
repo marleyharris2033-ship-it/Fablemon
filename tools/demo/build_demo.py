@@ -240,6 +240,12 @@ A['i_veg_soup'] = uri(vs)                       # placeholder bowl
 for c in ('potato', 'cabbage', 'strawberry'):
     A['i_' + c] = uri(cut2('13_crops.png', c)); A['i_s_' + c] = uri(cut2('13_crops.png', c + '_seed_bag'))
 
+# ---- inventory UI kit and satchel opening (art/ui_kit) ----
+UK = os.path.join(ROOT, 'art', 'ui_kit'); kit = L(os.path.join(UK, 'inventory_kit.png'))
+for k, (x, y, w, h) in json.load(open(os.path.join(UK, 'pieces.json'))).items(): A['ui_' + k] = uri(kit.crop((x, y, x + w, y + h)))
+sat = L(os.path.join(UK, 'satchel_open.png'))
+for i in range(6): A['ui_bag%d' % i] = uri(sat.crop((i * 60, 0, i * 60 + 60, 60)))
+
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
 html = open(os.path.join(ROOT, 'demo', 'template.html')).read()
 html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phaser.min.js')).read())

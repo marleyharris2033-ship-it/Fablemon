@@ -60,6 +60,42 @@ input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid 
 #fade{position:fixed;inset:0;background:#141420;opacity:0;pointer-events:none;transition:opacity .5s;z-index:15}
 #fade.on{opacity:1}
 @media (orientation:landscape) and (max-height:500px){#stick{bottom:calc(14px + env(safe-area-inset-bottom))}#btns{bottom:calc(14px + env(safe-area-inset-bottom))}.btn{min-width:72px;height:72px}}
+
+/* ---- backpack (inventory UI kit + satchel opening, 1 Dec 2026). --k = screen px per art px ---- */
+#inv{position:fixed;inset:0;z-index:22;display:none;background:rgba(20,16,20,0);transition:background .25s}
+#inv.show{display:block}#inv.dim{background:rgba(20,16,20,.55)}
+#inv img,#inv .px{image-rendering:pixelated}
+#satch{position:fixed;left:0;top:0;width:calc(60px*var(--k));height:calc(60px*var(--k));transform-origin:50% 50%;pointer-events:none;will-change:transform,opacity}
+#ipan{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.2);opacity:0;transition:transform .26s cubic-bezier(.2,1.35,.4,1),opacity .18s;
+  border-style:solid;border-width:calc(16px*var(--k));border-image-source:var(--panel);border-image-slice:16 fill;border-image-repeat:stretch;box-sizing:border-box;
+  padding:calc(2px*var(--k));color:#F4E8CC;display:grid;gap:calc(4px*var(--k));max-width:98vw;max-height:96vh}
+#ipan.open{transform:translate(-50%,-50%) scale(1);opacity:1}
+#ipan .top{display:flex;align-items:flex-end;gap:calc(2px*var(--k));margin-top:calc(-12px*var(--k))}
+#ipan .plq{border-style:solid;border-width:0 calc(4px*var(--k));border-image-source:var(--plaque);border-image-slice:0 4 fill;height:calc(12px*var(--k));display:flex;align-items:center;padding:0 calc(3px*var(--k));font:700 calc(6px*var(--k))/1 Fable,Georgia,serif;white-space:nowrap}
+#ipan .tabs{display:flex;gap:calc(1px*var(--k));margin-left:auto}
+#ipan .tab{width:calc(20px*var(--k));height:calc(16px*var(--k));background:var(--tab) 0 0/100% 100%;border:0;padding:0;display:grid;place-items:center;cursor:pointer}
+#ipan .tab.on{background-image:var(--tabon)}#ipan .tab img{width:calc(12px*var(--k));height:calc(12px*var(--k))}
+#ipan .x{width:calc(16px*var(--k));height:calc(16px*var(--k));background:var(--close) 0 0/100% 100%;border:0;padding:0;cursor:pointer;margin-left:calc(2px*var(--k))}#ipan .x:active{background-image:var(--closed)}
+#ipan .body{display:flex;gap:calc(4px*var(--k));min-height:0}
+#ipan.tall .body{flex-direction:column}
+#ipan .side{display:flex;flex-direction:column;gap:calc(2px*var(--k));align-items:center}
+#ipan.tall .side{flex-direction:row;flex-wrap:wrap;justify-content:center}
+#ipan .eq{display:grid;grid-template-columns:repeat(2,var(--sl));gap:calc(2px*var(--k))}#ipan.tall .eq{grid-template-columns:repeat(5,var(--sl))}
+#ipan .tray{border-style:solid;border-width:calc(8px*var(--k));border-image-source:var(--tray);border-image-slice:8 fill;margin:calc(-5px*var(--k));padding:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+#ipan .tray::-webkit-scrollbar{display:none}
+#ipan .grid2{display:grid;justify-content:center;align-content:start;min-height:calc(var(--rows)*21px*var(--k) + 3px*var(--k));grid-template-columns:repeat(var(--cols),var(--sl));gap:calc(1px*var(--k))}
+#ipan .hr{grid-column:1/-1;height:calc(1px*var(--k));background:rgba(244,232,204,.25);margin:calc(1px*var(--k)) 0}
+.islot{width:var(--sl);height:var(--sl);background:var(--slot) 0 0/100% 100%;position:relative;display:grid;place-items:center;cursor:pointer;touch-action:none}
+.islot img{width:calc(16px*var(--k));height:calc(16px*var(--k));pointer-events:none}
+.islot b{position:absolute;right:calc(1px*var(--k));bottom:0;font:700 calc(5px*var(--k))/1.1 Fable,Georgia,serif;color:#fff;text-shadow:0 0 2px #2a1a1a,0 0 2px #2a1a1a;pointer-events:none}
+.islot.hid{visibility:hidden}
+#ipan .gb{display:flex;align-items:center;gap:calc(3px*var(--k))}#ipan:not(.tall) .gb{flex-direction:column}#ipan .gold{display:flex;align-items:center;gap:calc(1px*var(--k))}
+#ipan .gbar{border-style:solid;border-width:0 calc(4px*var(--k));border-image-source:var(--goldbar);border-image-slice:0 4 fill;height:calc(12px*var(--k));min-width:calc(30px*var(--k));display:flex;align-items:center;justify-content:flex-end;font:700 calc(5.5px*var(--k))/1 Fable,Georgia,serif;color:#FCE7A8}
+#ipan .bin{width:calc(16px*var(--k));height:calc(16px*var(--k));background:var(--bin) 0 0/100% 100%;cursor:pointer}#ipan .bin.hot{background-image:var(--binopen)}
+#ipan .info{font-size:calc(5.5px*var(--k));line-height:1.35;min-height:calc(18px*var(--k));max-width:calc(var(--cols)*21px*var(--k));display:flex;gap:calc(3px*var(--k));align-items:center;flex-wrap:wrap}
+#ipan .info b{color:#FCE7A8}#ipan .ib{font:700 calc(5.5px*var(--k)) Fable,Georgia,serif;padding:calc(1.5px*var(--k)) calc(4px*var(--k));border:calc(1px*var(--k)) solid #2a1a20;background:#B5754D;color:#FFF3DA;border-radius:calc(2px*var(--k));cursor:pointer}
+#ipan .ib.go{background:#479757}
+#bBag img{width:100%;height:100%;image-rendering:pixelated;object-fit:contain}
 </style>
 </head>
 <body>
@@ -71,6 +107,7 @@ input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid 
 <div id="stick"><div id="knob"></div></div>
 <div id="btns"><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
 <div id="toast" class="panel"></div>
+<div id="inv"><img id="satch" class="px" alt=""><div id="ipan"></div></div>
 <div id="modal"><div class="panel" id="mbox"></div></div>
 <div id="fade"></div><div id="flash" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .08s;z-index:8"></div>
 <script>__PHASER__</script>
