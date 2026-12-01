@@ -17,8 +17,9 @@ A['farmer'] = uri(L(f'{P}/Characters_16x16/Farmer_1_16x16.png').crop((0, 0, 56 *
 A['cow'] = uri(L(f'{P}/Animals_16x16/Cows/Cow_16x16.png'))
 A['henW'] = uri(L(f'{P}/Animals_16x16/Chickens_and_Roosters/Chicken_White_16x16.png'))
 A['henB'] = uri(L(f'{P}/Animals_16x16/Chickens_and_Roosters/Chicken_Brown_16x16.png'))
-crops = Image.new('RGBA', (112, 96))
-for r, n in enumerate(('Carrot', 'Tomato', 'Pumpkin')):
+CROP_ROWS = ('Turnip', 'Carrot', 'Tomato', 'Corn', 'Pumpkin')
+crops = Image.new('RGBA', (112, 32 * len(CROP_ROWS)))
+for r, n in enumerate(CROP_ROWS):
     s = L(f'{P}/Crops_Growth_16x16/{n}_Growth_Stages_16x16.png'); h = 32 if s.height >= 64 else 16
     crops.paste(s.crop((0, 0, 112, h)), (0, r * 32 + 32 - h))
 A['crops'] = uri(crops)
@@ -26,12 +27,40 @@ for k, f in {'house': 'Props_and_Buildings_16x16/Farmer_House_1', 'chest': 'Prop
              'well': 'Props_and_Buildings_16x16/Well_Usable', 'scarecrow': 'Props_and_Buildings_16x16/Scarecrow',
              'rock': 'Props_and_Buildings_16x16/Rock_Medium', 'treeA': 'Trees_16x16/Tree_Oak_Brown_Big',
              'treeB': 'Trees_16x16/Tree_Birch_Green_Medium', 'treeC': 'Trees_16x16/Tree_Oak_Blue_Green_Big',
-             'hay': 'Props_and_Buildings_16x16/Hay_Fresh_Pile'}.items():
+             'hay': 'Props_and_Buildings_16x16/Hay_Fresh_Pile', 'stand': 'Props_and_Buildings_16x16/Market_Stand_Green_Small',
+             'pebble': 'Props_and_Buildings_16x16/Rock_Small', 'rocks': 'Props_and_Buildings_16x16/Rock_Medium', 'boulder': 'Props_and_Buildings_16x16/Rock_Big',
+             'oak': 'Trees_16x16/Tree_Oak_Green_Medium', 'pine': 'Trees_16x16/Tree_Pine_Green_Medium', 'birch': 'Trees_16x16/Tree_Birch_Green_Medium',
+             'bush': 'Trees_16x16/Tree_Oak_Green_Small', 'stump_oak': 'Trees_16x16/Tree_Trunk_Oak_Medium', 'stump_pine': 'Trees_16x16/Tree_Trunk_Pine_Medium',
+             'stump_birch': 'Trees_16x16/Tree_Trunk_Birch_Medium', 'stump': 'Trees_16x16/Tree_Trunk_Oak_Small', 'treeP': 'Trees_16x16/Tree_Pine_Dark_Green_Big',
+             'i_wood': 'Props_and_Buildings_16x16/Wood_Board_Load'}.items():
     A[k] = uri(L(f'{SF}/{f}_16x16.png'))
 for i in range(1, 12): A[f'tuft{i}'] = uri(L(f'{SF}/Props_and_Buildings_16x16/Grass_Tufts_Flowers_{i}.png'))
 for k, f in {'i_shovel': 'Tools_Shovel', 'i_can': 'Tools_Watering_Can', 'i_s_carrot': 'Seed_Bags_Carrot', 'i_s_tomato': 'Seed_Bags_Tomato',
-             'i_s_pumpkin': 'Seed_Bags_Pumpkin', 'i_carrot': 'Crops_ Carrot', 'i_tomato': 'Crops_Tomato', 'i_pumpkin': 'Crops_Pumpkin'}.items():
+             'i_s_pumpkin': 'Seed_Bags_Pumpkin', 'i_carrot': 'Crops_ Carrot', 'i_tomato': 'Crops_Tomato', 'i_pumpkin': 'Crops_Pumpkin',
+             'i_axe': 'Tools_Axe', 'i_bag': 'Tools_Bag', 'i_s_turnip': 'Seed_Bags_turnip', 'i_s_corn': 'Seed_Bags_Corn', 'i_turnip': 'Crops_Turnip', 'i_corn': 'Crops_ Corn',
+             'i_fiber': 'Resources_Wool_Yellow', 'i_seeds': 'Seed_Bags_Empty'}.items():
     A[k] = uri(L(f'{ICO}/Icons_16x16_{f}.png'))
+# hand-placed 16x16 pixel icons in the project palette (the pack has no pickaxe, scythe or stone icon)
+INK, D, M, Lt, W1, W2, ST1, ST2, ST3 = (58, 58, 80), (86, 89, 114), (139, 139, 171), (198, 189, 213), (181, 117, 77), (218, 164, 99), (113, 100, 103), (151, 128, 114), (195, 172, 144)
+def pix(rows, pal):
+    im = Image.new('RGBA', (16, 16))
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch in pal: im.putpixel((x, y), pal[ch] + (255,))
+    return im
+PAL = {'o': INK, 'd': D, 'm': M, 'l': Lt, 'w': W1, 'W': W2, 'a': ST1, 'b': ST2, 'c': ST3}
+A['i_pickaxe'] = uri(pix([
+ '................', '....oooooooo....', '..oolllmmmmdoo..', '.olmmoowwoodmmo.', '.olo..owWo..odo.', '.oo...owWo...oo.',
+ '......owWo......', '......owWo......', '......owWo......', '......owWo......', '......owWo......', '......owWo......',
+ '......owWo......', '......owwo......', '......oooo......', '................'], PAL))
+A['i_scythe'] = uri(pix([
+ '................', '..oooooooo......', '.ollllmmmdoo....', 'olmmoooooodwo...', 'oo.......owWo...', '.........owWo...',
+ '..........owWo..', '..........owWo..', '..........owWo..', '...........owWo.', '...........owWo.', '...........owWo.',
+ '............owWo', '............owwo', '............oooo', '................'], PAL))
+A['i_stone'] = uri(pix([
+ '................', '................', '................', '......oooo......', '....oocccboo....', '...ocllccbbao...',
+ '..ocllcccbbbao..', '..occcccbbbaao..', '.ocbcccbbbbaao..', '.obbbbbbbbaaaao.', '.oabbbbbaaaaado.', '..oaaaaaaaaddo..',
+ '...ooddddddoo...', '.....oooooo.....', '................', '................'], PAL))
 A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
