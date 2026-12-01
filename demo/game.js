@@ -229,6 +229,7 @@ const SPECIES = {
   pipsprout: { name: 'Pipsprout', type: 'Leaf', role: 'ranged', move: 'Seed Shot', fx: 'leaf_whirl', cell: 40, stage: 1, blurb: 'a little sprout that spits seeds from a safe distance.' },
   gloamfox: { name: 'Gloamfox', type: 'Shade', role: 'melee', move: 'Shade Bite', fx: 'shadow_puff', cell: 40, stage: 1, blurb: 'a shadowy fox that darts in and bites.' },
 };
+const GEAR = JSON.parse(ASSETS.ui_gear || '{}');
 const STARTERS = ['emberkin', 'whirlsprig', 'ribbonfin'];
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
 // wild Fablemon by role: health, attack and defence multipliers, walking speed, how far away they like to fight
@@ -432,6 +433,7 @@ class Farm extends Phaser.Scene {
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
+      else if (k.startsWith('ar_')) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k.startsWith('mon_')) { const c = SPECIES[k.slice(4)].cell; this.load.spritesheet(k, v, { frameWidth: c, frameHeight: c }); }
       else if (k === 'fx') this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (/^farmer_(sword|sling|staff|spear|hammer|bow|boomerang|wand|orb)$/.test(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
@@ -450,7 +452,7 @@ class Farm extends Phaser.Scene {
     this.objSpr = {}; this.glows = []; for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
-    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.trail = Array.from({ length: 20 }, (_, i) => [this.p.x, this.p.y + 19 - i]);
+    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 20 }, (_, i) => [this.p.x, this.p.y + 19 - i]);
     this.mon = { x: this.p.x, y: this.p.y + 18, dir: 'down', act: null, inv: 0, t: 0 };
     if (S.mon.job) { this.mon.x = S.mon.job.x * T + 8; this.mon.y = S.mon.job.y * T + 12; }
     this.mspr = this.monSprite();
@@ -551,6 +553,24 @@ class Farm extends Phaser.Scene {
   }
 
   // ---------- helpers ----------
+  // gear on the farmer: armour and boots are layer sheets that follow his frames; hair or headgear and the shield sit on a head anchor per frame
+  makeGear() {
+    const mk = () => this.add.sprite(0, 0, '__DEFAULT').setOrigin(.5, 1).setVisible(false);
+    this.gear = { legs: mk(), torso: mk(), shield: this.add.image(0, 0, '__DEFAULT').setOrigin(0).setVisible(false), head: this.add.image(0, 0, '__DEFAULT').setOrigin(0).setVisible(false) };
+    const f = () => this.syncGear(); this.events.on('postupdate', f); this.events.once('shutdown', () => this.events.off('postupdate', f));
+  }
+  syncGear() {
+    const s = this.pspr, G = this.gear; if (!G || !s || !s.frame) return;
+    const key = s.texture.key, fr = +s.frame.name, vis = s.visible && s.alpha > 0, tint = s.tintTopLeft;
+    const put = (o, k, x, y, dz) => { if (!k || !this.textures.exists(k)) return o.setVisible(false); o.setTexture(k, o.type === 'Sprite' ? fr : undefined).setPosition(x, y).setDepth(s.depth + dz).setVisible(vis).setAlpha(s.alpha); if (s.isTinted) o.setTint(tint); else o.clearTint(); };
+    put(G.legs, S.equip.feet && `ar_${S.equip.feet}_${key}`, s.x, s.y, .01); put(G.torso, S.equip.body && `ar_${S.equip.body}_${key}`, s.x, s.y, .02);
+    const a = (GEAR[key] || [])[fr]; if (!a) { G.head.setVisible(false); G.shield.setVisible(false); return; }
+    const left = s.x - 24, top = s.y - 64, [ax, ay, d] = a;
+    put(G.head, `hg_${S.equip.head || 'hair'}_${d}`, left + ax - 16, top + ay - 14, .04);
+    // shield: [where its middle goes from the head anchor, the middle of the shield in its 32px picture]
+    const so = { down: [6, 18, 25, 26], up: [0, 16, 16, 24], left: [-4, 18, 10, 26], right: [4, 18, 21, 26] }[d];
+    put(G.shield, S.equip.hand && `hg_${S.equip.hand}_${d}`, left + ax + so[0] - so[2], top + ay + so[1] - so[3], .03);
+  }
   monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
   // play a 4-frame combat effect from the effects sheet
   fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('animationcomplete', () => o.destroy()); return o; }
@@ -1451,7 +1471,7 @@ Object.assign(Farm.prototype, {
     (this.shots = this.shots || []).push(b); },
   // hit a wild Fablemon (it turns on whoever hit it)
   hitWild(w, dmg, from) {
-    if (w.hp <= 0) return; w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
+    if (w.hp <= 0 || !w.spr || !w.spr.active) return; w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
     this.floatNum(w.x, w.y - 30, dmg, '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; });
     if (w.hp <= 0) this.defeat(w);
@@ -1707,7 +1727,7 @@ class House extends Farm {
       this.setTile(...best); this.p.dir = 'down'; }
     else this.setTile(HDX, HH - 1);
     window._spawn = null;
-    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.trail = []; this.wilds = []; this.animals = [];
+    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = []; this.wilds = []; this.animals = [];
     this.mon = { x: this.p.x + 16, y: this.p.y, dir: 'up', act: null, inv: 0, t: 0 };
     this.mspr = this.monSprite().setVisible(!S.mon.job);
     this.makeGhost(); this.ghostImg.setTexture('fu_f_bed');

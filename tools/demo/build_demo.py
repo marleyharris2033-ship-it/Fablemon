@@ -246,6 +246,24 @@ for k, (x, y, w, h) in json.load(open(os.path.join(UK, 'pieces.json'))).items():
 sat = L(os.path.join(UK, 'satchel_open.png'))
 for i in range(6): A['ui_bag%d' % i] = uri(sat.crop((i * 60, 0, i * 60 + 60, 60)))
 
+# ---- gear on the farmer (tools/art/farmer_layers.py): hatless farmer sheets, a head anchor per frame, and armour/boots layer sheets ----
+import sys; sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
+import numpy as np, farmer_layers as FL
+def arr(k): return np.asarray(Image.open(io.BytesIO(base64.b64decode(A[k].split(',', 1)[1]))).convert('RGBA')).astype(np.int16)
+GEAR_SHEETS = {'farmer': (arr('farmer'), 'pack')}
+for k in ('farmer_mine', 'farmer_sword', 'farmer_sling', 'farmer_staff', 'farmer_spear', 'farmer_hammer', 'farmer_bow', 'farmer_boomerang', 'farmer_wand', 'farmer_orb'):
+    GEAR_SHEETS[k] = (arr(k), 'gpt')
+hatless, ginfo, gmask = FL.build(GEAR_SHEETS, os.path.join(ROOT, 'tools', 'art', 'gear_matches.json'))
+for k, a in hatless.items(): A[k] = uri(Image.fromarray(a.astype(np.uint8)))
+WL = FL.worn_layers(os.path.join(ROOT, 'art', 'farmer_gear', 'worn_armour.png'))
+for piece, which in [('fiber_tunic', 1), ('leather_vest', 1), ('bark_armour', 1), ('iron_chestplate', 1), ('wool_cloak', 1), ('fiber_boots', 2), ('leather_boots', 2), ('iron_boots', 2)]:
+    rmp = FL.ramp(WL[piece])
+    for k in hatless: A[f'ar_{piece}_{k}'] = uri(Image.fromarray(FL.paint(hatless[k], gmask[k], ginfo[k], which, WL[piece], rmp).astype(np.uint8)))
+hg = Image.open(os.path.join(ROOT, 'art', 'farmer_gear', 'headgear.png')).convert('RGBA')
+for r, item in enumerate(['hair', 'straw_hat', 'leather_cap', 'stone_helm', 'iron_helm', 'flower_crown', 'wooden_shield']):
+    for c, d in enumerate(['down', 'left', 'right', 'up']): A[f'hg_{item}_{d}'] = uri(hg.crop((c * 32, r * 32, c * 32 + 32, r * 32 + 32)))
+A['ui_gear'] = json.dumps(ginfo)
+
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
 html = open(os.path.join(ROOT, 'demo', 'template.html')).read()
 html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phaser.min.js')).read())
