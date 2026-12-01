@@ -112,10 +112,60 @@ const SITES = {
   coop: { name: 'Coop', x: 9, y: 6, w: 4, h: 5, img: 'coop', solid: [9, 8, 4, 3], pen: { x0: 6, y0: 11, x1: 15, y1: 16 }, gate: [[10, 16], [11, 16]], manger: [7, 12], sign: [14, 9], cost: { gold: 2000, wood: 120, stone: 50 }, cap: 4 },
   barn: { name: 'Barn', x: 22, y: 22, w: 8, h: 10, img: 'barn', solid: [22, 25, 8, 7], pen: { x0: 30, y0: 24, x1: 41, y1: 33 }, gate: [[35, 24], [36, 24]], manger: [31, 25], sign: [21, 30], cost: { gold: 5000, wood: 250, stone: 120 }, cap: 4 },
 };
+// the original game's animals: prices, days to grow up, how often they make something, and the tool it takes
 const LV = {
-  hen: { name: 'Hen', home: 'coop', price: 1200, out: 'egg', tex: ['henW', 'henB'], names: ['Pip', 'Clover', 'Nugget', 'Hazel', 'Dot', 'Maple'] },
-  cow: { name: 'Cow', home: 'barn', price: 2400, out: 'milk', big: 'large_milk', tex: ['cow'], names: ['Daisy', 'Bluebell', 'Buttercup', 'Moss', 'Willow', 'Honey'] },
+  hen: { name: 'Hen', baby: 'chick', bname: 'Chick', home: 'coop', price: 1200, grow: 3, every: 1, out: 'egg', tex: ['henW', 'henB'], about: 'Lays an egg most mornings. A happy hen sometimes lays a golden one.', names: ['Henrietta', 'Pip', 'Nugget', 'Clucky', 'Marigold'] },
+  duck: { name: 'Duck', baby: 'duckling', bname: 'Duckling', home: 'coop', price: 1400, grow: 4, every: 2, out: 'duck_egg', tex: ['an_duck'], about: 'Lays a duck egg every other day, and drops a feather when she loves you.', names: ['Puddle', 'Dabble', 'Waddle', 'Bramble', 'Nell'] },
+  goat: { name: 'Goat', baby: 'kid', bname: 'Kid', home: 'barn', price: 1600, grow: 5, every: 2, out: 'goat_milk', tool: 'milk_pail', tex: ['an_goat'], about: 'Gives goat milk every other day. Bring a milk pail.', names: ['Billy', 'Juniper', 'Nibbles', 'Tansy', 'Hazel'] },
+  sheep: { name: 'Sheep', baby: 'lamb', bname: 'Lamb', home: 'barn', price: 1800, grow: 5, every: 3, out: 'wool', tool: 'shears', tex: ['an_sheep'], about: 'Grows a fleece every three days. Bring shears.', names: ['Woolly', 'Clover', 'Bramble', 'Fluff', 'Dot'] },
+  cow: { name: 'Cow', baby: 'calf', bname: 'Calf', home: 'barn', price: 2400, grow: 5, every: 1, out: 'milk', big: 'large_milk', tool: 'milk_pail', tex: ['cow'], about: 'Gives milk every day. A cow who loves you gives large milk.', names: ['Daisy', 'Bluebell', 'Buttercup', 'Moss', 'Willow'] },
 };
+const AN_SIZE = { cow: 48, an_sheep: 32, an_goat: 32, an_lamb: 32, an_kid: 32, an_calf: 32, henW: 16, henB: 16, an_duck: 16, an_chick: 16, an_duckling: 16 };
+const AN_TINT = { an_duck: 0xFFF6C8, an_duckling: 0xFFE070, an_goat: 0xE0B890 };   // placeholders: there are no duck or goat sheets in the pack
+const AN_MOOD = { hen: ['clucks softly', 'fluffs up her feathers', 'pecks your boot'], duck: ['quacks happily', 'waggles her tail', 'nibbles your sleeve'], goat: ['bleats at you', 'nibbles your sleeve', 'headbutts your hand gently'],
+  sheep: ['baas contentedly', 'leans against your legs', 'closes its eyes'], cow: ['moos happily', 'nuzzles your hand', 'swishes her tail'] };
+const animalTex = a => a.baby ? 'an_' + LV[a.kind].baby : a.tex;
+const nowMin = () => S.day * 1440 + S.time;
+// machines (from the original game): what goes in, what comes out, how many minutes it takes
+const MACH = {
+  churn: { name: 'Butter Churn', tex: 'churn_m', need: { wood: 20, stone: 10 }, verb: 'Churn', ins: { milk: ['butter', 1, 180], large_milk: ['butter', 2, 180] }, desc: 'Turns milk into butter in 3 hours.' },
+  cheese_press: { name: 'Cheese Press', tex: 'cheese_m', need: { wood: 25, stone: 20 }, verb: 'Press', ins: { milk: ['cheese', 1, 300], large_milk: ['cheese', 2, 300], goat_milk: ['goat_cheese', 1, 300] }, desc: 'Turns milk into cheese in 5 hours.' },
+  mayo_machine: { name: 'Mayonnaise Machine', tex: 'mayo_m', need: { wood: 15, stone: 15 }, verb: 'Whisk', ins: { egg: ['mayonnaise', 1, 180], brown_egg: ['mayonnaise', 1, 180], duck_egg: ['mayonnaise', 2, 180], golden_egg: ['mayonnaise', 3, 180] }, desc: 'Turns eggs into mayonnaise in 3 hours.' },
+  preserves_jar: { name: 'Preserves Jar', tex: 'jar_m', need: { wood: 10, stone: 10, fiber: 10 }, verb: 'Preserve', ins: {}, desc: 'Turns any crop into preserves overnight. Worth twice the crop, plus a bit.' },
+  spinning_wheel: { name: 'Spinning Wheel', tex: 'spinner_m', need: { wood: 30, fiber: 20 }, verb: 'Spin', ins: { wool: ['yarn', 1, 240] }, desc: 'Spins wool into yarn in 4 hours.' },
+  weaving_loom: { name: 'Weaving Loom', tex: 'loom_m', need: { wood: 40, fiber: 30 }, verb: 'Weave', ins: { yarn: ['cloth', 1, 1440, 2] }, desc: 'Weaves two yarn into cloth overnight.' },
+  incubator: { name: 'Incubator', tex: 'incubator', need: { wood: 20, stone: 20, fiber: 10 }, verb: 'Incubate', ins: { egg: ['@hen', 1, 4320], brown_egg: ['@hen', 1, 4320], duck_egg: ['@duck', 1, 5760] }, desc: 'Hatches an egg in a few days.' },
+};
+Object.assign(ITEMS, {
+  grain: { name: 'Grain', sell: 10, icon: 'i_hay', desc: 'Mixed grain. Hens and ducks eat it from the coop manger, like hay.' },
+  brown_egg: { name: 'Brown Egg', sell: 50, icon: 'i_egg_brown', desc: 'A fresh brown egg. Sells for 50g, or make mayonnaise.' },
+  duck_egg: { name: 'Duck Egg', sell: 95, icon: 'i_duck_egg', desc: 'A big pale-blue egg. Sells for 95g.' },
+  golden_egg: { name: 'Golden Egg', sell: 400, icon: 'i_egg_golden', desc: 'Laid by a very happy hen. Sells for 400g.' },
+  feather: { name: 'Duck Feather', sell: 120, icon: 'i_feather', desc: 'A soft, shimmering feather from a duck who loves you.' },
+  goat_milk: { name: 'Goat Milk', sell: 225, icon: 'i_goat_milk', desc: "Rich goat's milk. Sells for 225g, or press it into goat cheese." },
+  wool: { name: 'Wool', sell: 340, icon: 'i_wool', desc: 'A soft fleece. Spin it into yarn.' },
+  butter: { name: 'Butter', sell: 280, icon: 'i_butter', desc: 'Golden churned butter. Sells for 280g.' },
+  cheese: { name: 'Cheese', sell: 230, icon: 'i_cheese', desc: 'A wheel of farmhouse cheese. Sells for 230g.' },
+  goat_cheese: { name: 'Goat Cheese', sell: 420, icon: 'i_cheese_wheel', desc: 'Tangy and crumbly. Sells for 420g.' },
+  mayonnaise: { name: 'Mayonnaise', sell: 190, icon: 'i_mayonnaise', desc: 'Thick and creamy. Sells for 190g.' },
+  yarn: { name: 'Yarn', sell: 480, icon: 'i_yarn', desc: 'Spun wool. Weave two into cloth.' },
+  cloth: { name: 'Cloth', sell: 1200, icon: 'i_cloth', desc: 'Woven farm cloth. Sells for 1,200g.' },
+  milk_pail: { name: 'Milk Pail', icon: 'i_pail', tool: 1, stack: 1, desc: 'Hold it and use it on a cow or goat that has milk.' },
+  shears: { name: 'Shears', icon: 'i_shears', tool: 1, stack: 1, desc: 'Hold them and use them on a sheep with a full fleece.' },
+  brush: { name: 'Animal Brush', icon: 'i_brush', tool: 1, stack: 1, desc: 'Hold it and use it on any animal once a day. They love it.' },
+});
+ITEMS.milk.icon = 'i_milk_can'; ITEMS.large_milk.icon = 'i_milk2'; ITEMS.milk.desc = "Fresh cow's milk. Sells for 125g, or churn it into butter or press it into cheese."; ITEMS.large_milk.desc = 'A big jug from a cow who loves you. Makes two butters or two cheeses.';
+ITEMS.egg.desc = 'A fresh white egg. Sells for 50g, or make mayonnaise.';
+for (const [id, c] of Object.entries(CROPS)) { const pid = 'preserved_' + id; ITEMS[pid] = { name: 'Preserved ' + c.name, sell: Math.round(c.sell * 2 + 40), icon: 'i_jar', desc: `A jar of ${c.name.toLowerCase()} put up for the winter.` }; MACH.preserves_jar.ins[id] = [pid, 1, 1200]; }
+for (const [id, M] of Object.entries(MACH)) { ITEMS[id] = { name: M.name, icon: M.tex, place: 'obj', mach: 1, desc: M.desc }; RECIPES.push({ out: id, n: 1, need: M.need }); }
+CRAFT_TABS.push(['Animals & machines', Object.keys(MACH)]);
+for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999;
+const machReady = o => MACH[o.t] && o.out && nowMin() >= o.done;
+const machLeft = o => { const m = Math.max(0, o.done - nowMin()); return m >= 1440 ? `${Math.ceil(m / 1440)} day${m >= 2880 ? 's' : ''}` : m >= 60 ? `${Math.round(m / 60)} hour${m >= 90 ? 's' : ''}` : 'a few minutes'; };
+const machOutName = o => o.out.id[0] === '@' ? `a ${LV[o.out.id.slice(1)].bname.toLowerCase()}` : `${o.out.n > 1 ? o.out.n + ' ' : ''}${itemName(o.out.id)}`;
+// coop and barn sizes: room for 4, then 8 after the upgrade (the original prices)
+const SITE_UP = { coop: { gold: 6000, wood: 150, stone: 80 }, barn: { gold: 10000, wood: 300, stone: 150 } };
+const siteCap = k => S[k] ? (S[k].lv === 2 ? 8 : 4) : 0;
 const AST = { x: 21, y: 13 };   // the animal stall (placeholder for Hattie's shop)
 const STAGE_FRAME = [0, 2, 4, 6];
 const cropStage = c => c.g >= CROPS[c.t].days ? 3 : Math.min(2, Math.floor(c.g * 3 / CROPS[c.t].days));
@@ -239,8 +289,7 @@ class Farm extends Phaser.Scene {
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k === 'farmer') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
-      else if (k === 'cow') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 48 });
-      else if (k === 'henW' || k === 'henB') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
+      else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
       else if (k === 'ember') this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else this.load.image(k, v);
@@ -328,7 +377,7 @@ class Farm extends Phaser.Scene {
       A.create({ key: 'f_mine_' + d, frames: Array.from({ length: 10 }, (_, i) => ({ key: 'farmer_mine', frame: DIR[d] * 10 + i })), frameRate: 20, repeat: 0 });
     }
     const af = (k, row, d, n) => Array.from({ length: n }, (_, i) => ({ key: k, frame: row * 24 + DIR[d] * n + i }));
-    for (const d of Object.keys(DIR)) for (const k of ['cow', 'henW', 'henB']) {
+    for (const d of Object.keys(DIR)) for (const k of Object.keys(AN_SIZE)) {
       A.create({ key: k + '_idle_' + d, frames: af(k, 1, d, 6), frameRate: 5, repeat: -1 }); A.create({ key: k + '_walk_' + d, frames: af(k, 2, d, 6), frameRate: 8, repeat: -1 }); }
     const ER = { down: 0, left: 1, right: 2, up: 3 }, ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: 'ember', frame: row * 4 + i }));
     for (const d of Object.keys(ER)) { A.create({ key: 'e_walk_' + d, frames: ef(ER[d]), frameRate: 7, repeat: -1 }); A.create({ key: 'e_atk_' + d, frames: ef(4 + ER[d]), frameRate: 12, repeat: 0 }); }
@@ -824,11 +873,11 @@ const love = (a, n) => { a.love = Math.max(0, Math.min(1000, (a.love || 0) + n))
 Object.assign(Farm.prototype, {
   drawObj(k) {
     const o = S.objs[k], [x, y] = k.split(',').map(Number); if (this.objSpr[k]) { this.objSpr[k].destroy(); delete this.objSpr[k]; } if (!o || o.part) return;
-    const w = objW(o.t), tex = o.t === 'trough' && !o.food ? 'trough_e' : OBJ_TEX[o.t];
+    const w = objW(o.t), tex = o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
     const im = this.add.image(x * T + w * 8, (y + 1) * T, tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
     if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
     if (o.t === 'beehive') im.setTint(0xF2D27A);   // placeholder: a tinted workshop box until there is beehive art
-    const ready = (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean));
+    const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean));
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
     this.objSpr[k] = im;
@@ -864,13 +913,13 @@ Object.assign(Farm.prototype, {
   makeAnimals() {
     this.animals = [];
     for (const a of S.animals) { const st = SITES[LV[a.kind].home]; if (!S[LV[a.kind].home] || !S[LV[a.kind].home].built) continue;
-      const P = st.pen, b = { d: a, x: rnd(P.x0 + 1, P.x1) * T, y: rnd(P.y0 + 1.5, P.y1) * T, dir: 'down', t: rnd(0, 2), h: a.kind === 'cow' ? 24 : 12 };
+      const tex = animalTex(a), sz = AN_SIZE[tex], P = st.pen, b = { d: a, tex, x: rnd(P.x0 + 1, P.x1) * T, y: rnd(P.y0 + 1.5, P.y1) * T, dir: 'down', t: rnd(0, 2), h: sz === 48 ? 24 : sz === 32 ? 18 : 12 };
       for (let i = 0; i < 20 && !this.free(b.x, b.y); i++) { b.x = rnd(P.x0 + 1, P.x1) * T; b.y = rnd(P.y0 + 1.5, P.y1) * T; }
-      b.spr = this.add.sprite(b.x, b.y, a.tex, 0).setOrigin(.5, a.kind === 'cow' ? 40 / 48 : 15 / 16); this.animals.push(b); this.animalBubble(b); }
+      b.spr = this.add.sprite(b.x, b.y, tex, 0).setOrigin(.5, sz === 48 ? 40 / 48 : sz === 32 ? 28 / 32 : 15 / 16); if (AN_TINT[tex]) b.spr.setTint(AN_TINT[tex]); this.animals.push(b); this.animalBubble(b); }
   },
   animalBubble(b) { if (b.bub) { b.bub.destroy(); b.bub = null; } if (b.d.ready) b.bub = this.add.image(b.x, b.y - b.h - 4, itemIcon(b.d.ready)).setDisplaySize(9, 9).setDepth(9980); },
   animalWander(b, dt) {
-    const P = SITES[LV[b.d.kind].home].pen, R = { x0: P.x0 + 1, y0: P.y0 + 1, x1: P.x1 - 1, y1: P.y1 - 1 }, sp = b.d.kind === 'cow' ? 12 : 18, tex = b.d.tex;
+    const P = SITES[LV[b.d.kind].home].pen, R = { x0: P.x0 + 1, y0: P.y0 + 1, x1: P.x1 - 1, y1: P.y1 - 1 }, sp = b.d.kind === 'cow' ? 12 : 18, tex = b.tex;
     b.t -= dt;
     if (b.t <= 0) { b.t = rnd(1.5, 4); b.goal = Math.random() < .5 ? [rnd(R.x0, R.x1 + 1) * T, rnd(R.y0, R.y1 + 1) * T] : null; }
     if (b.goal) { const dx = b.goal[0] - b.x, dy = b.goal[1] - b.y, d = Math.hypot(dx, dy);
@@ -884,18 +933,21 @@ Object.assign(Farm.prototype, {
     for (const [id, st] of Object.entries(SITES)) {
       if (!(S[id] && S[id].built) && fx === st.sign[0] && fy === st.sign[1]) { buildAsk(id); return true; }
       if (S[id] && S[id].built && fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1)) { fillManger(id); return true; }
+      if (S[id] && S[id].built && inR(fx, fy, st.solid)) { openSiteDoor(id); return true; }
     }
-    const px = fx * T + 8, py = fy * T + 12, b = this.animals.find(b => Math.hypot(b.x - px, b.y - py) < (b.d.kind === 'cow' ? 16 : 11));
+    const px = fx * T + 8, py = fy * T + 12, b = this.animals.find(b => Math.hypot(b.x - px, b.y - py) < (AN_SIZE[b.tex] === 48 ? 16 : AN_SIZE[b.tex] === 32 ? 13 : 11));
     if (b) { this.tendAnimal(b); return true; }
     if (o) {
       if (o.t === 'mine' && tool === 'pickaxe') { if (S.energy < 2) { toast("You're exhausted. Go to bed to recover."); return true; }
         this.act('mine', 2, () => { o.dig = (o.dig || 0) + 1; const [ax, ay] = k.split(',').map(Number); this.chips(fx * T + 8, fy * T + 4, 0x978072);
           if (o.dig >= 4) { o.dig = 0; addItem('stone', 1); this.pop(fx, fy, { stone: 1 }); toast('+1 Stone'); } ui(); save(); }); return true; }
       if (o.t === 'well' && tool === 'can') { if (S.water >= CAN_MAX) toast('Your watering can is already full'); else this.act('water', 0, () => { S.water = CAN_MAX; toast('Filled your watering can'); ui(); save(); }); return true; }
+      if ((tool === 'axe' || tool === 'pickaxe') && MACH[o.t] && o.out) { toast(machReady(o) ? 'Take out what it made first.' : `It's busy. ${machOutName(o)} in about ${machLeft(o)}.`); return true; }
       if (tool === 'axe' || (tool === 'pickaxe' && o.t !== 'mine')) {
         if (o.t === 'chest' && Object.keys(o.items || {}).length) { toast('Empty the chest first'); return true; }
         if (o.t === 'trough' && o.food) { toast('Empty the trough first'); return true; }
         this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) delete S.objs[(ax + i) + ',' + ay]; addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
+      if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (o.t === 'chest') { openChest(k); return true; }
       if (o.t === 'pot') { openCooking(); return true; }
       if (o.t === 'trough') { openTrough(k); return true; }
@@ -938,21 +990,45 @@ Object.assign(Farm.prototype, {
       else { S.objs[k] = { t: id, day: S.day, last: S.day }; for (let i = 1; i < objW(id); i++) S.objs[(fx + i) + ',' + fy] = { part: k }; this.drawObj(k); }
       ui(); save(); });
   },
-  tendAnimal(b) {
-    const a = b.d, K = LV[a.kind];
-    if (a.ready) { const id = a.ready; if (!invRoom(id)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(id, 1); a.ready = null; love(a, 5); this.animalBubble(b); this.pop(Math.floor(b.x / T), Math.floor(b.y / T) - 1, { [id]: 1 }); toast('+1 ' + itemName(id)); ui(); save(); }); }
-    if (a.petted !== S.day) { a.petted = S.day; love(a, 15);
-      const h = this.add.text(b.x, b.y - b.h - 4, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '14px', color: '#e0525e', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
-      this.tweens.add({ targets: h, y: h.y - 12, alpha: 0, duration: 900, onComplete: () => h.destroy() });
-      toast(a.name + (a.kind === 'cow' ? ' moos happily' : ' clucks at you')); save(); return; }
-    toast(`${a.name} the ${K.name.toLowerCase()}: ${'♥'.repeat(hearts(a)) || 'no hearts yet'}. ${a.fed === S.day - 1 ? 'Ate well last night.' : 'Hungry last night.'} Pet once a day and keep the manger full.`, 2600);
+  useMachine(k, o, fx, fy) {
+    const M = MACH[o.t], h = held();
+    if (o.out && machReady(o)) {
+      if (o.out.id[0] === '@') { const kind = o.out.id.slice(1); if (myAnimals('coop').length >= siteCap('coop')) return toast(`The egg is ready to hatch, but your coop is full${S.coop ? '' : ' (you need a coop)'}.`);
+        return nameNewAnimal(kind, true, () => { o.out = null; this.drawObj(k); save(); }); }
+      if (!invRoom(o.out.id, o.out.n)) return toast('Your backpack is full!');
+      addItem(o.out.id, o.out.n); this.pop(fx, fy, { [o.out.id]: o.out.n }); toast(`+${o.out.n} ${itemName(o.out.id)}`); o.out = null; this.drawObj(k); ui(); save(); return; }
+    if (o.out) return toast(`${M.name}: ${machOutName(o)} in about ${machLeft(o)}.`);
+    const start = id => { const r = M.ins[id], need = r[3] || 1; if ((S.bag[id] || 0) < need) return toast(`That needs ${need} ${itemName(id)}.`);
+      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.done = nowMin() + r[2]; this.drawObj(k); ui(); save(); closeModal(); toast(`${M.verb}: ${machOutName(o)} ready in about ${machLeft(o)}.`); };
+    if (h && M.ins[h.id]) return start(h.id);
+    const have = Object.keys(M.ins).filter(id => (S.bag[id] || 0) >= (M.ins[id][3] || 1));
+    modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]}</small></span><button class="mbtn" data-m="${id}">${M.verb}</button></div>`).join('')
+      : `<p style="opacity:.75">It takes: ${[...new Set(Object.keys(M.ins).map(itemName))].join(', ')}.</p>`}${closeBtn}`, () => {
+      $('mClose').onclick = closeModal; for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => start(b.dataset.m); });
   },
+  tendAnimal(b) {
+    const a = b.d, K = LV[a.kind], h = held(), id = h && h.id, hearts = () => '♥'.repeat(Math.floor((a.love || 0) / 200)) + '♡'.repeat(5 - Math.floor((a.love || 0) / 200));
+    const heartsFx = n => { for (let i = 0; i < n; i++) { const t = this.add.text(b.x + (i - 1) * 5, b.y - b.h - 4, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '10px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9999).setResolution(4);
+      this.tweens.add({ targets: t, y: t.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => t.destroy() }); } };
+    const collect = () => { const out = a.ready; if (!invRoom(out)) return toast('Your backpack is full!'); this.act('pick', 0, () => { addItem(out, 1); a.ready = null; love(a, 5); this.animalBubble(b); this.pop(Math.floor(b.x / T), Math.floor(b.y / T) - 1, { [out]: 1 }); toast('+1 ' + itemName(out)); ui(); save(); }); };
+    if (id === 'milk_pail' || id === 'shears') {
+      if (a.baby) return toast(`${a.name} is still a little ${K.bname.toLowerCase()}.`);
+      if (K.tool !== id) return toast(id === 'shears' ? 'Shears are for sheep.' : 'Milk pails are for cows and goats.');
+      if (!a.ready) return toast(`${a.name} has nothing to give yet. ${K.every > 1 ? `Every ${K.every} days.` : 'Come back tomorrow.'}`);
+      return collect(); }
+    if (id === 'brush') { if (a.brushed === S.day) return toast(`${a.name} is already brushed and shining.`);
+      a.brushed = S.day; love(a, 10); heartsFx(2); save(); return toast(`You brush ${a.name}. ${hearts()}`); }
+    if (a.ready && !K.tool) return collect();
+    if (a.petted !== S.day) { a.petted = S.day; love(a, 15); heartsFx(3); save(); return toast(`${a.name} ${AN_MOOD[a.kind][Math.floor(Math.random() * 3)]}. ${hearts()}`); }
+    openAnimalCard(a);
+  },
+
 });
 function addItemRaw(id, n) { S.bag[id] = (S.bag[id] || 0) + n; }
 // one night on the farm: buildings finish, sprinklers water, saplings grow, the bees and nets work, animals eat and make things
 function farmNight() {
   const yday = S.day - 1;
-  for (const id of Object.keys(SITES)) if (S[id] && !S[id].built) S[id].built = true;
+  for (const id of Object.keys(SITES)) if (S[id]) { if (!S[id].built) S[id].built = true; if (S[id].upgrading) { S[id].lv = 2; S[id].upgrading = false; } }
   for (const [k, o] of Object.entries(S.objs)) {
     if (o.part) continue;
     const [x, y] = k.split(',').map(Number);
@@ -962,20 +1038,30 @@ function farmNight() {
     if (o.t === 'trough' && o.food > 0 && !S.mon.away) { o.food--; S.mon.bond = Math.min(1000, (S.mon.bond || 0) + 10); }
     if (o.t === 'fishing_hut') { o.fish = o.fish || {}; if (Object.values(o.fish).reduce((a, b) => a + b, 0) < 8) { const f = FISH_ROLL(); o.fish[f] = (o.fish[f] || 0) + 1; } }
   }
+  const wx0 = S.weather, wasWinter = seasonIdx(yday) === 3;
   for (const id of Object.keys(SITES)) { const h = S[id]; if (!h || !h.built) continue;
+    const grazed = h.open && !isWet(wx0) && wx0 !== 'snow' && !wasWinter;
     for (const a of myAnimals(id)) {
       const K = LV[a.kind];
-      if (h.hay > 0) { h.hay--; a.fed = yday; love(a, 5); } else { love(a, -30); }
+      let fed = grazed; if (fed) love(a, 8); else if (h.hay > 0) { h.hay--; fed = true; }
+      if (fed) { a.fed = yday; love(a, 5); } else love(a, -30);
       if (a.petted !== yday) love(a, -5);
-      if (a.fed !== yday || a.ready) continue;
-      a.ready = K.big && (a.love || 0) >= 600 && Math.random() < (a.love - 400) / 800 ? K.big : K.out;
+      if (!fed) continue;
+      if (a.baby) { a.age = (a.age || 0) + 1; if (a.age >= K.grow) { a.baby = false; a.days = 0; } continue; }
+      a.days = (a.days || 0) + 1; if (a.days < K.every || a.ready) continue; a.days = 0;
+      let out = K.out;
+      if (a.kind === 'hen') out = (a.love || 0) >= 800 && Math.random() < .04 ? 'golden_egg' : Math.random() < .35 ? 'brown_egg' : 'egg';
+      if (K.big && (a.love || 0) >= 600 && Math.random() < (a.love - 400) / 800) out = K.big;
+      if (a.kind === 'duck' && (a.love || 0) >= 600 && Math.random() < .3) out = 'feather';
+      a.ready = out;
     } }
 }
 function fillManger(id) {
-  const h = S[id], cap = SITES[id].cap * 5, room = cap - (h.hay || 0);
+  const h = S[id], cap = siteCap(id) * 5, room = cap - (h.hay || 0);
   if (!room) return toast('The manger is full (' + cap + ' hay)');
-  if (!S.bag.hay) return toast('The manger has ' + (h.hay || 0) + ' hay. Buy hay at the animal stall.');
-  const n = Math.min(room, S.bag.hay); S.bag.hay -= n; if (!S.bag.hay) delete S.bag.hay; h.hay = (h.hay || 0) + n;
+  const feed = id === 'coop' && !S.bag.hay && S.bag.grain ? 'grain' : 'hay';
+  if (!S.bag[feed]) return toast('The manger has ' + (h.hay || 0) + ' feed. Buy hay' + (id === 'coop' ? ' or grain' : '') + ' at the animal stall.');
+  const n = Math.min(room, S.bag[feed]); invRemove(feed, n); h.hay = (h.hay || 0) + n;
   toast(`Put in ${n} hay (${h.hay}/${cap}). Each animal eats one a night.`); scene.drawSites(); ui(); save();
 }
 function buildAsk(id) {
@@ -991,17 +1077,50 @@ function buildAsk(id) {
   });
 }
 function openAnimalStall() {
-  const row = (kind) => { const K = LV[kind], h = S[K.home], built = h && h.built, full = myAnimals(K.home).length >= SITES[K.home].cap;
-    const why = !built ? `Needs a ${SITES[K.home].name.toLowerCase()}` : full ? `Your ${SITES[K.home].name.toLowerCase()} is full` : `${myAnimals(K.home).length}/${SITES[K.home].cap} in your ${SITES[K.home].name.toLowerCase()}`;
-    return `<div class="row shop"><img src="${ASSETS[K.tex[0] === 'cow' ? 'i_milk' : 'i_egg']}"><span>${K.name}<br><small>${kind === 'hen' ? 'Lays an egg every morning she has eaten.' : 'Gives milk every morning she has eaten.'} ${why}.</small></span><button class="mbtn" data-an="${kind}" ${built && !full ? '' : 'disabled'}>${K.price.toLocaleString()}g</button></div>`; };
-  modal(`<h2>Animal stall</h2><p>You have ${S.gold.toLocaleString()}g.</p>${row('hen')}${row('cow')}
-    <div class="row shop"><img src="${ASSETS.i_hay}"><span>Hay<br><small>Animals eat one a night from the manger. You have ${S.bag.hay || 0}.</small></span><button class="mbtn" data-hay="1">40g</button><button class="mbtn" data-hay="10">400g</button></div>${closeBtn}`, () => {
+  const row = kind => { const K = LV[kind], h = S[K.home], built = h && h.built, full = myAnimals(K.home).length >= siteCap(K.home), hn = SITES[K.home].name.toLowerCase();
+    const why = !built ? `Needs a ${hn}` : full ? `Your ${hn} is full` : `${myAnimals(K.home).length}/${siteCap(K.home)} in your ${hn}`;
+    return `<div class="row shop"><img src="${ASSETS[ITEMS[K.out].icon]}"><span>${K.name}<br><small>${K.about} ${why}.</small></span><button class="mbtn" data-an="${kind}" ${built && !full ? '' : 'disabled'}>${K.price.toLocaleString()}g</button></div>`; };
+  const buyRow = (id, price, note) => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}<br><small>${note}</small></span><button class="mbtn" data-buy="${id}" data-p="${price}">${price}g</button></div>`;
+  const upRow = k => { const h = S[k]; if (!h || !h.built) return ''; if (h.lv === 2) return `<p style="font-size:13px">Big ${SITES[k].name.toLowerCase()}: room for 8.</p>`; const c = SITE_UP[k];
+    return `<div class="row shop"><span>Upgrade to a big ${SITES[k].name.toLowerCase()}<br><small>Room for 8 animals. ${c.wood} wood, ${c.stone} stone. Done overnight.</small></span><button class="mbtn" data-up="${k}">${c.gold.toLocaleString()}g</button></div>`; };
+  modal(`<h2>Animal stall</h2><p>You have ${S.gold.toLocaleString()}g. New animals arrive as babies and grow up on fed days.</p>${Object.keys(LV).map(row).join('')}
+    <p><b>Feed</b></p>${buyRow('hay', 40, `Animals eat one a night from the manger. You have ${S.bag.hay || 0}.`)}${buyRow('grain', 30, 'Hens and ducks eat it like hay.')}
+    <p><b>Tools</b></p>${['milk_pail', 'shears', 'brush'].map(id => S.bag[id] ? `<p style="font-size:13px">${itemName(id)} ✓</p>` : buyRow(id, { milk_pail: 500, shears: 800, brush: 300 }[id], ITEMS[id].desc)).join('')}
+    ${upRow('coop')}${upRow('barn')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-an]')) b.onclick = () => { const kind = b.dataset.an, K = LV[kind]; if (S.gold < K.price) return toast('Not enough gold');
-      const used = S.animals.map(a => a.name), name = K.names.find(n => !used.includes(n)) || K.name + ' ' + (S.animals.length + 1);
-      S.gold -= K.price; S.animals.push({ kind, name, tex: K.tex[S.animals.filter(a => a.kind === kind).length % K.tex.length], love: 0, petted: 0, fed: 0, ready: null });
-      save(); ui(); scene.makeAnimalsAgain(); toast(name + ' the ' + K.name.toLowerCase() + ' is in your ' + SITES[K.home].name.toLowerCase()); openAnimalStall(); };
-    for (const b of document.querySelectorAll('[data-hay]')) b.onclick = () => { const n = +b.dataset.hay; if (S.gold < n * 40) return toast('Not enough gold'); S.gold -= n * 40; addItem('hay', n); save(); ui(); openAnimalStall(); };
+    for (const b of document.querySelectorAll('[data-an]')) b.onclick = () => nameNewAnimal(b.dataset.an);
+    for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const id = b.dataset.buy, p = +b.dataset.p; if (S.gold < p) return toast('Not enough gold'); if (!invRoom(id)) return toast('Your backpack is full!'); S.gold -= p; addItem(id, 1); save(); ui(); openAnimalStall(); };
+    for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => { const k = b.dataset.up, c = SITE_UP[k]; if (S.gold < c.gold || (S.bag.wood || 0) < c.wood || (S.bag.stone || 0) < c.stone) return toast(`You need ${c.gold.toLocaleString()}g, ${c.wood} wood and ${c.stone} stone`);
+      S.gold -= c.gold; invRemove('wood', c.wood); invRemove('stone', c.stone); S[k].upgrading = true; save(); ui(); toast(`Your ${SITES[k].name.toLowerCase()} will be bigger tomorrow`); openAnimalStall(); };
+  });
+}
+function nameNewAnimal(kind, hatched, done) {
+  const K = LV[kind], dflt = K.names.find(n => !S.animals.some(a => a.name === n)) || K.name;
+  modal(`<h2>Name your ${K.bname.toLowerCase()}</h2><p>${hatched ? `A little ${K.bname.toLowerCase()} has hatched!` : `A little ${K.bname.toLowerCase()} for ${K.price.toLocaleString()}g. It'll be waiting in your ${SITES[K.home].name.toLowerCase()}.`}</p>
+    <input class="name" id="mName" maxlength="12" value="${dflt}"><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mNo">Cancel</button><button class="mbtn go" id="mGo">OK</button></div>`, () => {
+    $('mNo').onclick = closeModal;
+    $('mGo').onclick = () => { if (myAnimals(K.home).length >= siteCap(K.home)) return toast(`Your ${SITES[K.home].name.toLowerCase()} is full.`);
+      if (!hatched) { if (S.gold < K.price) return toast("You can't afford that yet."); S.gold -= K.price; }
+      const name = ($('mName').value.trim() || dflt).slice(0, 12), n = S.animals.filter(a => a.kind === kind).length;
+      S.animals.push({ kind, name, tex: K.tex[n % K.tex.length], love: 0, age: 0, baby: true, days: 0, petted: 0, fed: 0, ready: null });
+      save(); ui(); closeModal(); scene.makeAnimalsAgain && scene.makeAnimalsAgain(); toast(`${name} the ${K.bname.toLowerCase()} is in your ${SITES[K.home].name.toLowerCase()}`); if (done) done(); };
+  });
+}
+function openAnimalCard(a) {
+  const K = LV[a.kind], hearts = Math.floor((a.love || 0) / 200);
+  const today = [a.petted === S.day ? 'petted ✓' : 'not petted yet', a.brushed === S.day ? 'brushed ✓' : null, a.fed === S.day - 1 ? 'ate well last night' : 'hungry last night'].filter(Boolean).join(' · ');
+  const grow = a.baby ? `<p>A ${K.bname.toLowerCase()}. Grows up in about ${Math.max(1, K.grow - (a.age || 0))} more fed day${K.grow - (a.age || 0) > 1 ? 's' : ''}.</p>` : `<p>${K.about}</p>`;
+  modal(`<h2>${a.name}</h2><p style="font-size:20px;color:#e0567a;margin:2px 0">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</p><p style="font-size:13px">${K.name}${a.baby ? ' (baby)' : ''} · ${today}</p>${grow}
+    <div class="row"><input class="name" id="mName" maxlength="12" value="${a.name}" style="flex:1"><button class="mbtn" id="mRen">Rename</button></div>${closeBtn}`, () => {
+    $('mClose').onclick = closeModal; $('mRen').onclick = () => { const v = $('mName').value.trim().slice(0, 12); if (v) { a.name = v; save(); toast('Renamed to ' + v); } closeModal(); };
+  });
+}
+function openSiteDoor(id) {
+  const h = S[id], st = SITES[id];
+  modal(`<h2>${st.name}</h2><p>${myAnimals(id).length}/${siteCap(id)} animals. Manger: ${h.hay || 0}/${siteCap(id) * 5}.</p>
+    <p style="font-size:13px">${h.open ? 'The little door is open: on fine days (not in winter) your animals graze in the pen, and grazing feeds them for free.' : 'The little door is shut, so your animals eat from the manger.'}</p>
+    <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mDoor">${h.open ? 'Close the little door' : 'Open the little door'}</button></div>`, () => {
+    $('mClose').onclick = closeModal; $('mDoor').onclick = () => { h.open = !h.open; save(); closeModal(); toast(h.open ? 'Door open. They graze on fine days.' : "Door shut. They'll eat from the manger."); };
   });
 }
 Farm.prototype.makeAnimalsAgain = function () { for (const b of this.animals) { b.spr.destroy(); if (b.bub) b.bub.destroy(); } this.makeAnimals(); };

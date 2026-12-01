@@ -125,6 +125,28 @@ def meal(base):
     b = L(f'{ICO}/Icons_16x16_{base}.png').resize((12, 12), Image.NEAREST); im.alpha_composite(b, (2, 0)); return im
 for k, f in {'i_roast_turnip': 'Crops_Turnip', 'i_glazed_carrots': 'Crops_ Carrot', 'i_tomato_salad': 'Crops_Tomato', 'i_pumpkin_pie': 'Crops_Pumpkin', 'i_corn_chowder': 'Crops_ Corn'}.items():
     A[k] = uri(meal(f))
+
+# ---- animals batch: the other animals, babies, machines (1 Dec 2026) ----
+AN = f'{P}/Animals_16x16'
+for k, f in {'sheep': 'Sheeps/Sheep_White', 'lamb': 'Sheeps/Sheep_Baby_White', 'goat': 'Sheeps/Sheep_Gray', 'kid': 'Sheeps/Sheep_Baby_Brown',
+             'calf': 'Cows/Cow_Baby', 'chick': 'Chickens_and_Roosters/Chick', 'duck': 'Chickens_and_Roosters/Chicken_White', 'duckling': 'Chickens_and_Roosters/Chick'}.items():
+    A['an_' + k] = uri(L(f'{AN}/{f}_16x16.png'))
+for k, f in {'i_egg_brown': 'Egg', 'i_egg_golden': 'Egg_Golden_Outlined', 'i_duck_egg': 'Egg_White_Outlined', 'cheese_m': 'Cheese_Machine_Empty', 'cheese_mf': 'Cheese_Machine_Full',
+             'incubator': 'Nest_Chicken', 'i_milk2': 'Milk_Can_2', 'i_cheese_wheel': 'Cheese_1', 'loom_m': 'Sewing_Machine_Tailor_Crafting_Machine', 'churn_m': 'Milk_Can_3'}.items():
+    A[k] = uri(L(f'{SF}/Props_and_Buildings_16x16/{f}_16x16.png'))
+for k, f in {'i_shears': 'Shears_Wool', 'i_wool': 'Resources_Wool_White', 'i_yarn': 'Resources_Wool_Brown', 'i_cheese': 'Food_Cheese', 'i_pail': 'Tools_Bucket_Milk'}.items():
+    A[k] = uri(L(f'{ICO}/Icons_16x16_{f}.png'))
+# placeholders (no pack art): brush, butter, mayonnaise, feather, goat milk, cloth, preserves, mayo machine, preserves jar, spinning wheel
+A['i_brush'] = uri(ph(16, 16, lambda d: (box(d, 2, 3, 13, 8, WD), [d.line([x, 9, x, 13], fill=WK) for x in range(3, 13, 2)])))
+A['i_butter'] = uri(ph(16, 16, lambda d: (box(d, 1, 9, 14, 13, FW), box(d, 3, 5, 12, 10, FY))))
+A['i_mayonnaise'] = uri(ph(16, 16, lambda d: (box(d, 4, 3, 11, 14, FW), box(d, 4, 1, 11, 4, FR))))
+A['i_feather'] = uri(ph(16, 16, lambda d: (d.polygon([(3, 14), (12, 2), (14, 4), (5, 14)], fill=INKc), d.polygon([(4, 13), (12, 3), (13, 4), (5, 13)], fill=FW))))
+A['i_goat_milk'] = uri(ph(16, 16, lambda d: (box(d, 4, 4, 11, 14, FW), box(d, 5, 1, 10, 4, SB))))
+A['i_cloth'] = uri(ph(16, 16, lambda d: (box(d, 1, 3, 14, 13, G2), [d.line([1, y, 14, y], fill=G3) for y in (6, 9, 12)])))
+A['i_jar'] = uri(ph(16, 16, lambda d: (box(d, 3, 4, 12, 14, FR), box(d, 4, 2, 11, 5, WD), d.rectangle([5, 8, 10, 11], fill=FW))))
+A['mayo_m'] = uri(ph(16, 22, lambda d: (box(d, 2, 6, 13, 21, IM), box(d, 4, 1, 11, 7, FW), d.rectangle([5, 12, 10, 15], fill=FY))))
+A['jar_m'] = uri(ph(16, 20, lambda d: (box(d, 1, 12, 14, 19, WD), box(d, 3, 2, 12, 13, FR), box(d, 4, 0, 11, 3, WK))))
+A['spinner_m'] = uri(ph(24, 24, lambda d: (d.ellipse([2, 1, 19, 18], fill=INKc), d.ellipse([4, 3, 17, 16], fill=WL), d.ellipse([8, 7, 13, 12], fill=WK), box(d, 14, 14, 23, 23, WD))))
 A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
