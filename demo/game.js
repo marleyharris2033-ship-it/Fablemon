@@ -10,6 +10,16 @@ const DPR = () => { let d = Math.max(1, Math.min(3, Math.round(window.devicePixe
 const rnd = (a, b) => a + Math.random() * (b - a);
 const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'], WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const seasonIdx = d => Math.floor((d - 1) / 28) % 4;
+// the original game's weather: the first day of a season is always fair; winter snows; summer storms
+function rollWeather(day) {
+  const si = seasonIdx(day), dom = (day - 1) % 28 + 1, r = Math.random();
+  if (dom === 1) return 'sun';
+  if (si === 3) return r < .3 ? 'snow' : 'sun';
+  if (si === 1) return r < .1 ? 'storm' : r < .2 ? 'rain' : 'sun';
+  return r < .22 ? 'rain' : 'sun';
+}
+const WX = { sun: { icon: '☀', name: 'Sunny' }, rain: { icon: '🌧', name: 'Rain' }, storm: { icon: '⛈', name: 'Storm' }, snow: { icon: '❄', name: 'Snow' } };
+const isWet = w => w === 'rain' || w === 'storm';
 // crop: growth sheet row, days, seasons, seed price, sell price (the original game's numbers)
 const CROPS = {
   turnip: { row: 0, name: 'Turnip', days: 4, seasons: [0], seed: 20, sell: 45 },
@@ -159,6 +169,7 @@ Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
   ownKeys: () => [...new Set(S.inv.filter(Boolean).map(s => s.id))],
   getOwnPropertyDescriptor: (_, id) => ({ enumerable: true, configurable: true, value: invCount(id) }),
 }) });
+S.weather = S.weather || (S.rain ? 'rain' : 'sun'); S.tomorrow = S.tomorrow || rollWeather(S.day + 1);
 const held = () => S.inv[S.sel];
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
 const monMax = () => 30 + S.mon.lv * 4, monNext = () => S.mon.lv * 20;
@@ -492,7 +503,7 @@ class Farm extends Phaser.Scene {
       s.heat = 0; s.w = false;
       if (newSeason && s.c && !CROPS[s.c.t].seasons.includes(si)) { s.c = null; died++; }
     }
-    S.rain = si !== 3 && Math.random() < .2; if (S.rain) for (const s of Object.values(S.soil)) s.w = true;
+    S.weather = S.tomorrow || rollWeather(S.day); S.tomorrow = rollWeather(S.day + 1); S.rain = isWet(S.weather); if (S.rain) for (const s of Object.values(S.soil)) s.w = true;
     // Ember helper: warms the growing crops in its work area (7x7 for a first form); the warmth counts at the next night
     if (S.mon.job) { const { x, y } = S.mon.job; for (let j = y - 3; j <= y + 3; j++) for (let i = x - 3; i <= x + 3; i++) { const s = S.soil[i + ',' + j]; if (s && s.c && !cropRipe(s.c)) s.heat = 1; } }
     farmNight();
@@ -597,7 +608,8 @@ class Farm extends Phaser.Scene {
       btnCool();
     }
     for (const a of this.animals) this.animalWander(a, dt);
-    this.rainG.clear(); if (S.rain) this.drawRain(dt);
+    this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
+    if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
     this.placeAll();
   }
   followMon(dt) {
@@ -624,15 +636,16 @@ class Farm extends Phaser.Scene {
   }
   light() {
     const t = S.time, a = t < 18 * 60 ? 0 : t < 20 * 60 ? (t - 18 * 60) / 120 * .42 : Math.min(.55, .42 + (t - 20 * 60) / 240 * .13);
-    this.night.setAlpha(a + (S.rain ? .12 : 0)); this.nightA = a;
+    this.night.setAlpha(a + (S.weather === 'storm' ? .22 : S.rain ? .12 : S.weather === 'snow' ? .06 : 0)); this.nightA = a;
     for (const g of this.glows || []) if (g.active) g.setVisible(a > .05);
   }
   drawRain(dt) {
     // the rain layer ignores scrolling but is still zoomed about the screen centre, so draw in that space
     const g = this.rainG, w = this.scale.width, h = this.scale.height, z = this.cam.zoom, cx = w / 2, cy = h / 2;
-    g.lineStyle(1, 0x9DB8D8, .55);
-    for (const d of this.drops) { d[1] += dt * 1.6; d[0] -= dt * .25; if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
-      const X = cx + (d[0] * w - cx) / z, Y = cy + (d[1] * h - cy) / z; g.lineBetween(X, Y, X - 3, Y + 8); }
+    const snow = S.weather === 'snow', storm = S.weather === 'storm';
+    g.lineStyle(1, 0x9DB8D8, storm ? .7 : .55); g.fillStyle(0xF4F4FA, .85);
+    for (const d of this.drops) { d[1] += dt * (snow ? .25 : storm ? 2.4 : 1.6); d[0] -= dt * (snow ? .05 + Math.sin(d[1] * 9) * .05 : storm ? .6 : .25); if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
+      const X = cx + (d[0] * w - cx) / z, Y = cy + (d[1] * h - cy) / z; if (snow) g.fillRect(X, Y, 1.5, 1.5); else g.lineBetween(X, Y, X - (storm ? 6 : 3), Y + 8); }
   }
   placeAll() {
     const p = this.p, m = this.mon;
@@ -661,7 +674,7 @@ const stick = { x: 0, y: 0, id: null };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; });
   tap('atk', () => scene.attack()); tap('dodge', () => scene.dodge());
   tap('run', () => { const b = scene.battle; if (b && !b.ending) { b.foe.cool = 5; b.foe.act = null; scene.endBattle('Got away safely'); } });
-  $('bInfo').addEventListener('click', info); $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('bMon').addEventListener('click', () => { if (!scene.battle) monMenu(); });
+  $('bInfo').addEventListener('click', info); $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => { if (!scene.battle) monMenu(); });
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -683,7 +696,7 @@ function slotHTML(i, sl, cls = '') {
 function select(i) { S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
 let hbMin = false;
 function ui() {
-  $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = (S.rain ? '🌧 ' : '☀ ') + dateStr(); $('timeT').textContent = timeStr();
+  $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = WX[S.weather || 'sun'].icon + ' ' + dateStr(); $('timeT').textContent = timeStr();
   $('enFill').style.height = (S.energy / MAX_EN * 100) + '%';
   document.documentElement.style.setProperty('--s', slotSize() + 'px');
   const hb = $('hotbar'); hb.classList.toggle('min', hbMin);
@@ -1126,7 +1139,7 @@ function furnTextures(sc) {
 const HW = 10, HH = 8, HDX = Math.floor(HW / 2);
 const furnTiles = f => { const F = FURN[f.id], out = []; for (let j = 0; j < F.h; j++) for (let i = 0; i < F.w; i++) out.push([f.x + i, f.y + j]); return out; };
 function showMorning(sc) {
-  const [paid, died, ns, po] = window._morning; window._morning = null; const msg = [dateStr() + (S.rain ? ". It's raining, so the crops are watered." : '.')];
+  const [paid, died, ns, po] = window._morning; window._morning = null; const msg = [dateStr() + (S.weather === 'storm' ? ". A storm is blowing, but the crops are watered." : S.rain ? ". It's raining, so the crops are watered." : S.weather === 'snow' ? '. Snow is falling.' : '.')];
   if (po) msg.unshift('You passed out and woke up at home.'); if (ns) msg.push('A new season has started.'); if (died) msg.push(died + ' crop' + (died > 1 ? 's' : '') + ' withered with the season.'); if (paid) msg.push('The shipping bin paid you ' + paid + 'g.');
   sc.time.delayedCall(500, () => toast(msg.join(' '), 3600));
 }
@@ -1233,7 +1246,22 @@ class House extends Farm {
   }
 }
 function openFurnChest(f) { f.items = f.items || {}; openChest(f); }
-function forecastText() { return 'The almanac says tomorrow will probably be ' + (seasonIdx(S.day + 1) === 3 ? 'cold and clear.' : 'fair, with a chance of rain.'); }
+function forecastText() {
+  const w = S.tomorrow || 'sun', lines = { sun: "Clear skies and plenty of sunshine. Don't forget to water your crops!", rain: 'Rain is rolling in. Your crops will get a good soaking, so leave the watering can at home.', storm: 'Thunderstorms expected. Stay safe out there, though your crops will be watered.', snow: 'Snow is on the way. Bundle up!' };
+  const d = S.day; return `Tomorrow, ${WEEK[d % 7]} ${d % 28 + 1} ${SEASONS[seasonIdx(d + 1)]}: ${WX[w].icon} ${WX[w].name}. ${lines[w]}`;
+}
+function openCalendar(si0) {
+  const si = si0 == null ? seasonIdx(S.day) : si0, dom = (S.day - 1) % 28 + 1, cur = seasonIdx(S.day);
+  const cells = Array.from({ length: 28 }, (_, i) => { const d = i + 1, today = si === cur && d === dom, tmw = si === seasonIdx(S.day + 1) && d === (S.day % 28) + 1;
+    return `<div style="aspect-ratio:1;background:${today ? '#ffe9a0' : '#fffaea'};border:2px solid ${today ? '#d99a1e' : '#d8c49a'};font-size:11px;padding:1px 2px;position:relative">${d}${tmw ? `<span style="position:absolute;right:1px;bottom:0">${WX[S.tomorrow || 'sun'].icon}</span>` : ''}</div>`; });
+  const crops = Object.values(CROPS).filter(c => c.seasons.includes(si)).map(c => c.name).join(', ') || 'nothing (the fields rest in winter)';
+  modal(`<h2>Calendar</h2><div class="row" style="gap:4px">${SEASONS.map((n, i) => `<button class="mbtn${i === si ? ' go' : ''}" data-s="${i}" style="flex:1;padding:4px 0;font-size:12px">${n}</button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:10px;text-align:center">${WEEK.map(w => `<b>${w}</b>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">${cells.join('')}</div>
+    <p style="font-size:13px"><b>Today:</b> ${WX[S.weather || 'sun'].icon} ${WX[S.weather || 'sun'].name}. <b>Tomorrow:</b> ${WX[S.tomorrow || 'sun'].icon} ${WX[S.tomorrow || 'sun'].name}.</p>
+    <p style="font-size:13px"><b>${SEASONS[si]} crops:</b> ${crops}.</p>${closeBtn}`, () => {
+    $('mClose').onclick = closeModal; for (const b of document.querySelectorAll('[data-s]')) b.onclick = () => openCalendar(+b.dataset.s); });
+}
 
 // ---------- boot ----------
 const game = new Phaser.Game({
