@@ -298,7 +298,7 @@ for (const k of Object.keys(S.cleared)) { const [x, y] = k.split(',').map(Number
 for (const [k, v] of Object.entries(S.paths)) { const [x, y] = k.split(',').map(Number); ter[y][x] = v === 3 ? 3 : 1; }
 
 class Farm extends Phaser.Scene {
-  constructor() { super('farm'); }
+  constructor(key = 'farm') { super(key); }
   preload() {
     for (const [k, v] of Object.entries(ASSETS)) {
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
@@ -315,7 +315,7 @@ class Farm extends Phaser.Scene {
   create() {
     window.scene = this; this.sleeping = false;
     const tt = this.textures.get('terrain'); if (!tt.has('soil_d')) { tt.add('soil_d', 0, 331, 140, 26, 25); tt.add('soil_w', 0, 331, 204, 26, 25); }
-    if (!this.textures.exists('ground')) this.makeGround(); this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-10);
+    furnTextures(this); if (!this.textures.exists('ground')) this.makeGround(); this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-10);
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
     this.makeProps();
     for (const [x, y, k0] of S.extra) if (occ[y][x] < 0 || DEB[occ[y][x]].gone) { const k = k0 || 'weeds'; occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: (x + y) % 4, extra: 1 }); }
@@ -343,9 +343,7 @@ class Farm extends Phaser.Scene {
       if (ev.key === 'k' || ev.key === 'K') this.dodge();
     });
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light();
-    if (window._morning) { const [paid, died, ns, po] = window._morning; window._morning = null; const msg = [dateStr() + (S.rain ? '. It\'s raining, so the crops are watered.' : '.')];
-      if (po) msg.unshift('You passed out and woke up at home.'); if (ns) msg.push('A new season has started.'); if (died) msg.push(died + ' crop' + (died > 1 ? 's' : '') + ' withered with the season.'); if (paid) msg.push('The shipping bin paid you ' + paid + 'g.');
-      this.time.delayedCall(500, () => toast(msg.join(' '), 3600)); }
+    if (window._morning) showMorning(this);
     else if (!S.named) nameMon(); else toast(dateStr());
   }
   applyZoom() { const w = this.scale.width, h = this.scale.height; this.cam.setZoom(Math.max(1, Math.round(Math.min(w, h) / (T * 13)))); this.night.setSize(w, h); }
@@ -452,7 +450,7 @@ class Farm extends Phaser.Scene {
       p.dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'; if (dx && dy) p.dir = want;
       p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 72 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) }; p.tx = nx; p.ty = ny; return true;
     }
-    p.dir = want; return false;
+    p.dir = want; if (!p.step && this.bump) this.bump(p.tx + DV[want][0], p.ty + DV[want][1]); return false;
   }
   makeGhost() {
     this.ghostRect = this.add.rectangle(0, 0, T, T).setOrigin(0).setDepth(9400).setVisible(false);
@@ -501,7 +499,7 @@ class Farm extends Phaser.Scene {
   use() {
     if (this.p.act || this.p.step || this.battle || this.sleeping) return;
     const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? h.id : ITEMS[h.id].seed ? 'seeds' : 'item';
-    if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return sleepAsk();
+    if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fy === STAND.y + 1 && fx >= STAND.x && fx <= STAND.x + 2) return openShop();
     if (this.useFarm(fx, fy, tool)) return;
@@ -584,7 +582,7 @@ class Farm extends Phaser.Scene {
   }
   sleep(passedOut) {
     if (this.sleeping) return; this.sleeping = true;
-    fadeThen(() => { window._morning = [...this.newDay(passedOut), passedOut]; this.scene.restart(); });
+    fadeThen(() => { window._morning = [...this.newDay(passedOut), passedOut]; window._spawn = 'bed'; this.scene.start('house'); });
   }
 
   // ---------- battle ----------
@@ -653,9 +651,7 @@ class Farm extends Phaser.Scene {
   update(_, ms) {
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = modalOpen() || this.sleeping ? [0, 0] : stickVec(this);
-    if (!modalOpen() && !b && !this.sleeping) { this.clockAcc += dt;
-      while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 10 === 0) { ui(); this.light(); if (S.time % 60 === 0) save(); }
-        if (S.time >= 26 * 60) { this.sleep(true); break; } } }
+    if (!b) this.tickClock(dt);
     if (!b) {
       if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
@@ -1074,9 +1070,9 @@ function openAnimalStall() {
 }
 Farm.prototype.makeAnimalsAgain = function () { for (const b of this.animals) { b.spr.destroy(); if (b.bub) b.bub.destroy(); } this.makeAnimals(); };
 function openChest(k) {
-  const o = S.objs[k]; o.items = o.items || {};
+  const o = typeof k === 'string' ? S.objs[k] : k; o.items = o.items || {};
   const grid = (src, attr) => { const ids = Object.keys(src).filter(id => src[id] > 0); return ids.length ? '<div class="grid">' + ids.map(id => `<div class="cell" ${attr}="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}</div>`).join('') + '</div>' : '<p style="opacity:.7">Empty.</p>'; };
-  modal(`<h2>Chest</h2><p style="font-size:13px;opacity:.8">Tap to move a whole stack.</p><p><b>In the chest</b></p>${grid(o.items, 'data-out')}<p><b>Your bag</b></p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
+  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p style="font-size:13px;opacity:.8">Tap to move a whole stack.</p><p><b>In the chest</b></p>${grid(o.items, 'data-out')}<p><b>Your bag</b></p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
     for (const c of document.querySelectorAll('[data-in]')) c.onclick = () => { const id = c.dataset.in; o.items[id] = (o.items[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); openChest(k); };
     for (const c of document.querySelectorAll('[data-out]')) c.onclick = () => { const id = c.dataset.out; addItem(id, o.items[id]); delete o.items[id]; save(); ui(); openChest(k); };
@@ -1118,11 +1114,209 @@ function openTrough(k) {
   });
 }
 
+
+// ---------- the farmhouse (from the original game's house.js): walk in through the door, sleep in the bed, furnish it ----------
+const FURN = {
+  f_bed: { name: 'Patchwork Bed', w: 2, h: 2, use: 'sleep', c: 0xB5754D, desc: 'A wooden bed with a hand-stitched quilt. Sleep in it to end the day.' },
+  f_bedside: { name: 'Bedside Cabinet', w: 1, h: 1, c: 0x8A5A3C, desc: 'A little two-drawer cabinet.' },
+  f_armchair: { name: 'Sage Armchair', w: 1, h: 1, c: 0x6E9A5A, desc: 'A soft green armchair with a cushion.' },
+  f_rug: { name: 'Braided Rug', w: 3, h: 2, flat: true, c: 0xB04A3C, desc: 'A big oval rug in red and cream. Furniture can stand on it.' },
+  f_chest: { name: 'Acorn Chest', w: 2, h: 1, use: 'chest', c: 0x9A6438, desc: 'A storage chest with an acorn clasp.' },
+  f_stool: { name: 'Flower Stool', w: 1, h: 1, c: 0xC98A5B, desc: 'A small stool with an embroidered seat.' },
+  f_table: { name: 'Trestle Table', w: 2, h: 1, c: 0xA0683F, desc: 'A sturdy farmhouse table.' },
+  f_chair: { name: 'Ladderback Chair', w: 1, h: 1, c: 0x8A5A3C, desc: 'A tall wooden chair with a green seat.' },
+  f_stove: { name: 'Stone Cookstove', w: 1, h: 1, use: 'cook', c: 0x56566E, desc: 'An iron range set in stone. Cook on it, just like a cooking pot.' },
+  f_sink: { name: 'Farmhouse Sink', w: 1, h: 1, c: 0xD9D2C0, desc: 'A deep white sink in a wooden cabinet.' },
+  f_dresser: { name: 'Crockery Dresser', w: 2, h: 1, c: 0x7A9A86, desc: 'Plates, jars and a trailing plant.' },
+  f_bench: { name: 'Oak Bench', w: 2, h: 1, c: 0xA0683F, desc: 'A simple oak bench.' },
+  f_workbench: { name: "Carpenter's Workbench", w: 2, h: 1, use: 'craft', c: 0xB5854D, desc: 'Craft at it without going outside.' },
+  f_bookcase: { name: 'Bookcase', w: 2, h: 1, use: 'journal', c: 0x7A4E34, desc: 'Full of books.' },
+  f_desk: { name: 'Field-Journal Desk', w: 2, h: 1, use: 'weather', c: 0x8A5A3C, desc: "A writing desk with an almanac: it has tomorrow's weather." },
+  f_fern: { name: 'Potted Fern', w: 1, h: 1, c: 0x4F8F46, desc: 'A fern in a painted pot.' },
+  f_basket: { name: 'Cushioned Fablemon Basket', w: 1, h: 1, use: 'basket', c: 0xC9A06A, desc: 'A cosy woven bed for a small Fablemon.' },
+  f_lamp: { name: 'Brass Standing Lantern', w: 1, h: 1, glow: true, c: 0xC9A040, desc: 'A tall brass lantern that lights the room.' },
+  f_sofa: { name: 'Sage Sofa', w: 2, h: 1, c: 0x6E9A5A, desc: 'A deep green sofa with leaf cushions and a checked throw.' },
+  f_coffeetable: { name: 'Oak Coffee Table', w: 1, h: 1, c: 0xA0683F, desc: 'A low round table with painted leaves.' },
+  f_wardrobe: { name: 'Carved Wardrobe', w: 2, h: 1, use: 'chest', c: 0x6A4430, desc: 'A tall wardrobe carved with leaves. Store your things in it.' },
+  f_mirror: { name: 'Oval Dressing Mirror', w: 1, h: 1, c: 0xA9C6D9, desc: 'A standing mirror with a carved frame.' },
+  f_rocker: { name: 'Rocking Chair', w: 1, h: 1, c: 0x8A5A3C, desc: 'A rocking chair with a green cushion.' },
+  f_runner: { name: 'Woven Runner', w: 2, h: 2, flat: true, c: 0x5E8A6A, desc: 'A long woven runner with a leaf pattern. Furniture can stand on it.' },
+  f_fireplace: { name: 'Cottage Fireplace', w: 2, h: 1, glow: true, warm: true, c: 0x9A4A3A, desc: 'A brick hearth with a crackling fire.' },
+  f_trolley: { name: 'Tea Trolley', w: 1, h: 1, c: 0xB5854D, desc: 'A little trolley with a teapot and cups.' },
+  f_icebox: { name: 'Blue Enamel Icebox', w: 1, h: 1, use: 'chest', c: 0x6C9AC9, desc: 'A cold store for food.' },
+  f_island: { name: 'Kitchen Island', w: 2, h: 1, c: 0xA0683F, desc: 'A butcher-block worktop with cupboards.' },
+  f_bakersrack: { name: "Baker's Rack", w: 1, h: 1, c: 0x56566E, desc: 'Iron shelves of bread, buns and jars.' },
+  f_churn: { name: 'Butter Churn', w: 1, h: 1, c: 0xC9B08A, desc: 'A painted crock with a wooden dasher.' },
+  f_loom: { name: 'Weaving Loom', w: 1, h: 1, c: 0xA0683F, desc: 'A loom with a half-woven green cloth.' },
+  f_potwheel: { name: "Potter's Wheel", w: 1, h: 1, c: 0xB07A5A, desc: 'A kick wheel with a pot on it.' },
+  f_sewing: { name: 'Sewing Table', w: 2, h: 1, c: 0x56566E, desc: 'A treadle sewing machine on a carved table.' },
+  f_spinning: { name: 'Spinning Wheel', w: 1, h: 1, c: 0xA0683F, desc: 'A wooden spinning wheel.' },
+  f_herbrack: { name: 'Herb-Drying Rack', w: 1, h: 1, c: 0x6E9A5A, desc: 'Bunches of sage, lavender and chamomile hung to dry.' },
+  f_potting: { name: 'Potting Station', w: 2, h: 1, c: 0x8A6A4A, desc: 'A bench of seed trays, baskets and tools.' },
+  f_cattree: { name: 'Cat Tree', w: 1, h: 1, c: 0xC9A06A, desc: 'Platforms, a den and a dangling pompom.' },
+  f_kennel: { name: 'Indoor Kennel', w: 1, h: 1, c: 0xA0683F, desc: 'A little house with a soft cushion inside.' },
+  f_bowls: { name: 'Double Feeding Bowls', w: 1, h: 1, c: 0x6C9AC9, desc: 'Two bowls in a wooden stand.' },
+  f_scratcher: { name: 'Mushroom Scratching Post', w: 1, h: 1, c: 0xB04A3C, desc: 'A scratching post with a toadstool top.' },
+  f_terrarium: { name: 'Moss Terrarium', w: 1, h: 1, c: 0x8FC2A0, desc: 'A glass case of moss, ferns and tiny stones.' },
+  f_windowseat: { name: 'Cushioned Window Seat', w: 2, h: 1, c: 0x7A9A86, desc: 'A seat under a curtained window, full of cushions.' },
+};
+const FURN_RECIPES = { f_bed: { wood: 18, fiber: 12 }, f_bedside: { wood: 8, stone: 3 }, f_armchair: { wood: 12, fiber: 13 }, f_rug: { fiber: 16 }, f_chest: { wood: 16, stone: 6 },
+  f_stool: { wood: 4, fiber: 2 }, f_table: { wood: 16 }, f_chair: { wood: 6, fiber: 2 }, f_stove: { stone: 40 }, f_sink: { wood: 10, stone: 12 }, f_dresser: { wood: 22, stone: 6 },
+  f_bench: { wood: 10 }, f_workbench: { wood: 20, stone: 12 }, f_bookcase: { wood: 18, fiber: 3 }, f_desk: { wood: 14, stone: 6, fiber: 2 }, f_fern: { stone: 3, fiber: 4 },
+  f_basket: { fiber: 12 }, f_lamp: { stone: 12, wood: 2 },
+  f_sofa: { wood: 22, fiber: 22 }, f_coffeetable: { wood: 9 }, f_wardrobe: { wood: 24, stone: 9 }, f_mirror: { wood: 9, stone: 8 }, f_rocker: { wood: 12, fiber: 4 }, f_runner: { fiber: 18 },
+  f_fireplace: { stone: 26, wood: 6 }, f_trolley: { wood: 10, stone: 8 }, f_icebox: { stone: 36 }, f_island: { wood: 18, stone: 6 }, f_bakersrack: { stone: 18, wood: 5, fiber: 3 }, f_churn: { stone: 5, wood: 3 },
+  f_loom: { wood: 14, fiber: 8 }, f_potwheel: { wood: 8, stone: 6 }, f_sewing: { wood: 12, stone: 22 }, f_spinning: { wood: 12, fiber: 4 }, f_herbrack: { wood: 6, fiber: 3 }, f_potting: { wood: 15, stone: 3 },
+  f_cattree: { wood: 12, fiber: 14 }, f_kennel: { wood: 12, fiber: 4 }, f_bowls: { stone: 4, wood: 3 }, f_scratcher: { wood: 4, fiber: 10 }, f_terrarium: { stone: 16, fiber: 2 }, f_windowseat: { wood: 18, fiber: 10 } };
+for (const [id, F] of Object.entries(FURN)) { ITEMS[id] = { name: F.name, icon: 'fu_' + id, furn: true, stack: 99, sell: 1, desc: F.desc + ' Place it in your farmhouse.' }; RECIPES.push({ out: id, n: 1, need: FURN_RECIPES[id] }); }
+CRAFT_TABS.push(['Bedroom & living', ['f_bed', 'f_bedside', 'f_armchair', 'f_rug', 'f_chest', 'f_stool']],
+  ['Kitchen & dining', ['f_table', 'f_chair', 'f_stove', 'f_sink', 'f_dresser', 'f_bench']],
+  ['Workshop & touches', ['f_workbench', 'f_bookcase', 'f_desk', 'f_fern', 'f_basket', 'f_lamp']],
+  ['Sitting room & bedroom', ['f_sofa', 'f_coffeetable', 'f_wardrobe', 'f_mirror', 'f_rocker', 'f_runner']],
+  ['Hearth & kitchen', ['f_fireplace', 'f_trolley', 'f_icebox', 'f_island', 'f_bakersrack', 'f_churn']],
+  ['Workshop & garden', ['f_loom', 'f_potwheel', 'f_sewing', 'f_spinning', 'f_herbrack', 'f_potting']],
+  ['Pet corner & conservatory', ['f_cattree', 'f_kennel', 'f_bowls', 'f_scratcher', 'f_terrarium', 'f_windowseat']]);
+// placeholder furniture pictures (no pack art for interiors yet): a simple block per piece in its colour, made once
+function furnTextures(sc) {
+  const shade = (c, k) => { const r = Math.min(255, Math.max(0, ((c >> 16) & 255) * k)), g = Math.min(255, Math.max(0, ((c >> 8) & 255) * k)), b = Math.min(255, Math.max(0, (c & 255) * k)); return `rgb(${r | 0},${g | 0},${b | 0})`; };
+  for (const [id, F] of Object.entries(FURN)) {
+    const key = 'fu_' + id; if (sc.textures.exists(key)) continue;
+    const w = F.w * 16, h = F.flat ? F.h * 16 : F.h * 16 + 10, cv = sc.textures.createCanvas(key, w, h), g = cv.context;
+    g.fillStyle = '#3A3A50';
+    if (F.flat) { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 1, h / 2 - 1, 0, 0, 7); g.fill(); g.fillStyle = shade(F.c, 1); g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 2, h / 2 - 2, 0, 0, 7); g.fill();
+      g.strokeStyle = shade(F.c, 1.35); g.beginPath(); g.ellipse(w / 2, h / 2, w / 2 - 6, h / 2 - 5, 0, 0, 7); g.stroke(); }
+    else { g.fillRect(1, 1, w - 2, h - 2); g.fillStyle = shade(F.c, 1); g.fillRect(2, 2, w - 4, h - 4); g.fillStyle = shade(F.c, 1.25); g.fillRect(2, 2, w - 4, 4); g.fillStyle = shade(F.c, .75); g.fillRect(2, h - 5, w - 4, 3);
+      if (id === 'f_bed') { g.fillStyle = '#F4E8CC'; g.fillRect(4, 4, w - 8, 8); g.fillStyle = '#B04A3C'; g.fillRect(3, 14, w - 6, h - 20); g.fillStyle = '#D9A04A'; for (let x = 5; x < w - 5; x += 6) g.fillRect(x, 16, 3, 3); }
+      if (F.glow) { g.fillStyle = '#F2B22B'; g.fillRect(w / 2 - 3, 4, 6, 6); }
+      if (F.use === 'chest') { g.fillStyle = '#3A3A50'; g.fillRect(w / 2 - 2, 9, 4, 4); } }
+    cv.refresh(); ASSETS[key] = cv.canvas.toDataURL();
+  }
+  if (!sc.textures.exists('h_room')) {   // dark oak floor and a plastered wall
+    const cv = sc.textures.createCanvas('h_room', 18 * 16, 11 * 16), g = cv.context;
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 18; x++) {
+      if (y < 2) { g.fillStyle = y ? '#C9B59A' : '#E1D2B4'; g.fillRect(x * 16, y * 16, 16, 16); g.fillStyle = '#A88E72'; g.fillRect(x * 16, y * 16 + 15, 16, 1); if (y === 1) { g.fillStyle = '#7A5A42'; g.fillRect(x * 16, 28, 16, 4); } }
+      else { g.fillStyle = (x + y) % 2 ? '#6A4430' : '#5E3C2A'; g.fillRect(x * 16, y * 16, 16, 16); g.fillStyle = '#4A2E20'; g.fillRect(x * 16, y * 16 + 7, 16, 1); g.fillRect(x * 16 + ((y * 7) % 16), y * 16, 1, 7); g.fillRect(x * 16 + ((y * 7 + 8) % 16), y * 16 + 8, 1, 8); }
+    }
+    cv.refresh();
+  }
+}
+const HW = 10, HH = 8, HDX = Math.floor(HW / 2);
+const furnTiles = f => { const F = FURN[f.id], out = []; for (let j = 0; j < F.h; j++) for (let i = 0; i < F.w; i++) out.push([f.x + i, f.y + j]); return out; };
+function showMorning(sc) {
+  const [paid, died, ns, po] = window._morning; window._morning = null; const msg = [dateStr() + (S.rain ? ". It's raining, so the crops are watered." : '.')];
+  if (po) msg.unshift('You passed out and woke up at home.'); if (ns) msg.push('A new season has started.'); if (died) msg.push(died + ' crop' + (died > 1 ? 's' : '') + ' withered with the season.'); if (paid) msg.push('The shipping bin paid you ' + paid + 'g.');
+  sc.time.delayedCall(500, () => toast(msg.join(' '), 3600));
+}
+Object.assign(Farm.prototype, {
+  tickClock(dt) {
+    if (modalOpen() || this.sleeping) return; this.clockAcc = (this.clockAcc || 0) + dt;
+    while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) save(); }
+      if (S.time >= 26 * 60) { this.sleep(true); break; } }
+  },
+  bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); },
+  enterHouse() { if (this.sleeping || this.going) return; this.going = true; fadeThen(() => { this.going = false; window._spawn = 'door'; save(); this.scene.start('house'); }); },
+});
+class House extends Farm {
+  constructor() { super('house'); }
+  create() {
+    window.scene = this; this.sleeping = false; this.going = false;
+    if (!this.anims.exists('f_idle_down')) this.makeAnims();
+    furnTextures(this);
+    S.furn = S.furn || [{ id: 'f_bed', x: 0, y: 2 }];
+    if (!S.furn.some(f => f.id === 'f_bed') && !S.inv.some(s => s && s.id === 'f_bed')) S.furn.push({ id: 'f_bed', x: 0, y: 2 });   // never without a bed
+    this.add.rectangle(-400, -400, HW * T + 800, HH * T + 800, 0x120d0a).setOrigin(0).setDepth(-11);
+    this.add.image(0, 0, 'h_room').setOrigin(0).setCrop(0, 0, HW * T, HH * T).setDepth(-10);
+    this.add.rectangle(HDX * T, HH * T - 2, T, 3, 0x2A1C14).setOrigin(0).setDepth(-9);   // the doormat edge: walk down here to go out
+    this.furnSpr = []; this.drawFurn();
+    this.p = { dir: 'up', act: null, step: null, turnT: 0, idleT: 1 };
+    if (window._spawn === 'bed') { const bed = S.furn.find(f => f.id === 'f_bed') || { x: 0, y: 2 }; let best = [HDX, HH - 1], bd = 1e9;
+      for (let y = 2; y < HH; y++) for (let x = 0; x < HW; x++) if (this.passable(x, y)) { const d = Math.abs(x - bed.x - 2) + Math.abs(y - bed.y - 1); if (d < bd) { bd = d; best = [x, y]; } }
+      this.setTile(...best); this.p.dir = 'down'; }
+    else this.setTile(HDX, HH - 1);
+    window._spawn = null;
+    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.trail = []; this.wilds = []; this.animals = [];
+    this.mon = { x: this.p.x + 16, y: this.p.y, dir: 'up', act: null, inv: 0, t: 0 };
+    this.mspr = this.add.sprite(0, 0, 'ember', 1).setOrigin(.5, 30 / 32).setVisible(!S.mon.job);
+    this.makeGhost(); this.ghostImg.setTexture('fu_f_bed');
+    this.cam = this.cameras.main; this.cam.setBounds(-200, -200, HW * T + 400, HH * T + 400); this.cam.setRoundPixels(true);
+    this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
+    this.applyZoom(); this.cam.centerOn(HW * T / 2, HH * T / 2 + 8);
+    this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
+    this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const n = '1234567890-='.indexOf(ev.key); if (n >= 0) select(n); });
+    this.clockAcc = 0; battleUi(false); ui(); this.light(); this.placeAll();
+    if (window._morning) showMorning(this);
+  }
+  light() { this.night.setAlpha(S.time >= 20 * 60 ? .18 : 0); for (const g of this.glows || []) if (g.active) g.setAlpha(S.time >= 18 * 60 ? .35 : .15); }
+  passable(x, y) { return x >= 0 && y >= 2 && x < HW && y < HH && !this.block.has(x + ',' + y); }
+  bump(x, y) { if (y === HH && x === HDX && this.p.dir === 'down') this.leave(); }
+  leave() { if (this.going) return; this.going = true; fadeThen(() => { this.going = false; save(); this.scene.start('farm'); }); }
+  drawFurn() {
+    for (const o of this.furnSpr) o.destroy(); this.furnSpr = []; this.block = new Set(); this.glows = [];
+    for (const f of S.furn) { const F = FURN[f.id], cx = (f.x + F.w / 2) * T, by = (f.y + F.h) * T;
+      if (F.flat) { this.furnSpr.push(this.add.image(cx, (f.y + F.h / 2) * T, 'fu_' + f.id).setDepth(-4)); continue; }
+      this.furnSpr.push(this.add.image(cx, by, 'fu_' + f.id).setOrigin(.5, 1).setDepth(by - 1));
+      for (const [a, b] of furnTiles(f)) this.block.add(a + ',' + b);
+      if (F.glow) { const g = this.add.circle(cx, by - F.h * 16, F.warm ? 26 : 16, F.warm ? 0xff9a4a : 0xffd27a, .2).setBlendMode(Phaser.BlendModes.ADD).setDepth(9001); this.glows.push(g); this.furnSpr.push(g); } }
+  }
+  furnAt(x, y) { return S.furn.filter(f => furnTiles(f).some(([a, b]) => a === x && b === y)).sort((a, b) => !!FURN[a.id].flat - !!FURN[b.id].flat)[0]; }
+  canFurn(id, x, y) { const F = FURN[id];
+    for (let j = 0; j < F.h; j++) for (let i = 0; i < F.w; i++) { const a = x + i, b = y + j;
+      if (a < 0 || b < 2 || a >= HW || b >= HH || (a === HDX && b >= HH - 1) || (a === this.p.tx && b === this.p.ty && !F.flat)) return false;
+      if (S.furn.some(f => !!FURN[f.id].flat === !!F.flat && furnTiles(f).some(([p, q]) => p === a && q === b))) return false; }
+    return true; }
+  use() {
+    if (this.p.act || this.p.step || this.sleeping) return;
+    const [fx, fy] = this.front(this.p), h = held(), f = this.furnAt(fx, fy);
+    if (fy === HH && fx === HDX) return this.leave();
+    if (h && ITEMS[h.id].furn) { const F = FURN[h.id], x = this.p.dir === 'left' ? fx - F.w + 1 : fx, y = this.p.dir === 'up' ? fy - F.h + 1 : fy;
+      if (!this.canFurn(h.id, x, y)) return toast("There's no room for that there");
+      return this.act('pick', 0, () => { S.furn.push({ id: h.id, x, y }); h.n--; if (!h.n) S.inv[S.sel] = null; this.drawFurn(); ui(); save(); }); }
+    if (!f) { if (h && ITEMS[h.id].eat) return eatHeld(); return; }
+    const F = FURN[f.id];
+    if (h && (h.id === 'axe' || h.id === 'pickaxe')) {
+      if (f.id === 'f_bed' && S.furn.filter(g => g.id === 'f_bed').length < 2) return toast("Keep a bed: you'll need somewhere to sleep.");
+      if (f.items && Object.keys(f.items).length) return toast('Empty it first');
+      if (!invRoom(f.id)) return toast('Your backpack is full!');
+      return this.act('chop', 0, () => { S.furn.splice(S.furn.indexOf(f), 1); addItem(f.id, 1); this.drawFurn(); ui(); save(); toast('Picked up the ' + F.name.toLowerCase()); }); }
+    if (F.use === 'sleep') return sleepAsk();
+    if (F.use === 'chest') return openFurnChest(f);
+    if (F.use === 'cook') return openCooking();
+    if (F.use === 'craft') return openCraft();
+    if (F.use === 'weather') return toast(forecastText());
+    if (F.use === 'journal') return toast(`${S.mon.name} the Emberkin, level ${S.mon.lv}. More Fablemon to meet in the full game.`);
+    if (F.use === 'basket') return toast(S.mon.job ? `${S.mon.name} is out working.` : `${S.mon.name} curls up in the basket for a moment.`);
+    toast(F.desc);
+  }
+  updateGhost() {
+    const h = held(), it = h && ITEMS[h.id], p = this.p;
+    if (!it || p.step || modalOpen() || !(it.furn || it.eat)) { this.ghostRect.setVisible(false); this.ghostImg.setVisible(false); this.sprinkRect.setVisible(false); return; }
+    const [fx, fy] = this.front(p);
+    if (!it.furn) return this.ghostRect.setVisible(false);
+    const F = FURN[h.id], x = p.dir === 'left' ? fx - F.w + 1 : fx, y = p.dir === 'up' ? fy - F.h + 1 : fy, ok = this.canFurn(h.id, x, y), col = ok ? 0x9cf27a : 0xff6a5a;
+    this.ghostRect.setSize(F.w * T, F.h * T).setPosition(x * T, y * T).setVisible(true).setStrokeStyle(1, col, .95).setFillStyle(col, .18);
+    this.ghostImg.setTexture('fu_' + h.id).setPosition((x + F.w / 2) * T, (y + F.h) * T).setVisible(true);
+  }
+  sleep(passedOut) { Farm.prototype.sleep.call(this, passedOut); }
+  update(_, ms) {
+    const dt = Math.min(.05, ms / 1000), p = this.p;
+    const [vx, vy] = modalOpen() || this.sleeping ? [0, 0] : stickVec(this);
+    this.tickClock(dt);
+    if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+    const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
+    if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
+    const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
+    if (!S.mon.job) this.followMon(dt);
+    this.updateGhost(); this.placeAll();
+  }
+}
+function openFurnChest(f) { f.items = f.items || {}; openChest(f); }
+function forecastText() { return 'The almanac says tomorrow will probably be ' + (seasonIdx(S.day + 1) === 3 ? 'cold and clear.' : 'fair, with a chance of rain.'); }
+
 // ---------- boot ----------
 const game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
-  scene: [Farm],
+  scene: [Farm, House],
 });
 addEventListener('resize', () => { game.scale.resize(Math.round(innerWidth * DPR()), Math.round(innerHeight * DPR())); game.scale.setZoom(1 / DPR()); if (window.scene && scene.cam) scene.applyZoom(); });
 </script>
