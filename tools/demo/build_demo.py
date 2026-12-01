@@ -192,6 +192,19 @@ dl = L(os.path.join(NB, '01_Animals_A.png')); dk = Image.new('RGBA', (768, 64))
 for r in range(2):
     for c in range(24): dk.alpha_composite(dl.crop((c * 16, (2 + r) * 16, c * 16 + 16, (3 + r) * 16)), (c * 32 + 8, r * 32 + 15))
 A['pet_puddle'] = uri(dk)
+
+# ---- RPG stand-ins (placeholders until there's a weapons and armour sheet) ----
+RP = dict(PAL, s=(198, 189, 213), r=(224, 82, 94), y=(242, 178, 43), g=(100, 182, 59), f=(240, 236, 220), k=(120, 78, 58))
+def ic(rows): return uri(pix(rows, RP))
+A['i_wood_sword'] = ic(['................', '............oo..', '...........owo..', '..........owWo..', '.........owWo...', '........owWo....', '.......owWo.....', '......owWo......', '..o..owWo.......', '..ookoWo........', '...okko.........', '..okkoo.........', '.okko.oo........', '.oko............', '..o.............', '................'])
+A['i_stone_sword'] = ic(['................', '............oo..', '...........olo..', '..........olmo..', '.........olmo...', '........olmo....', '.......olmo.....', '......olmo......', '..o..olmo.......', '..ookomo........', '...okko.........', '..okkoo.........', '.okko.oo........', '.oko............', '..o.............', '................'])
+A['i_slingshot'] = ic(['................', '..oo......oo....', '.okwo....owko...', '.okwo....owko...', '..okwo..owko....', '...offfffffo....', '....okwwwko.....', '.....okwko......', '.....okwko......', '.....okwko......', '.....okwko......', '.....okwko......', '.....okwko......', '......ooo.......', '................', '................'])
+A['i_oak_staff'] = ic(['................', '...........ooo..', '..........oyyyo.', '..........oyfyo.', '..........oyyyo.', '.........okooo..', '........okwo....', '.......okwo.....', '......okwo......', '.....okwo.......', '....okwo........', '...okwo.........', '..okwo..........', '..oko...........', '...o............', '................'])
+A['i_straw_hat'] = ic(['................', '................', '................', '.....oooooo.....', '....oyyyyyyo....', '....oyyyyyyo....', '....orrrrrro....', '..ooyyyyyyyyoo..', '.oyyyyyyyyyyyyo.', '..oooooooooooo..', '................', '................', '................', '................', '................', '................'])
+A['i_stone_helm'] = ic(['................', '................', '.....oooooo.....', '....ollllllo....', '...olmmmmmmlo...', '...olmmmmmmmo...', '...omdddddddo...', '...omo....omo...', '...omo....omo...', '...ooo....ooo...', '................', '................', '................', '................', '................', '................'])
+A['i_fiber_tunic'] = ic(['................', '...ooo....ooo...', '..oyyyooooyyyo..', '.oyyyyyyyyyyyyo.', '.oyyoyyyyyyoyyo.', '..ooyyyyyyyyoo..', '...oyyyyyyyyo...', '...oyyyyyyyyo...', '...okkkkkkkko...', '...oyyyyyyyyo...', '...oyyyyyyyyo...', '...oooooooooo...', '................', '................', '................', '................'])
+A['i_bark_armour'] = ic(['................', '...ooo....ooo...', '..okkkooookkko..', '.okwkkkkkkkkwko.', '.okkokwwwwkokko.', '..ookkkkkkkkoo..', '...okwkkkkwko...', '...okkkwwkkko...', '...omdddddddo...', '...okkwkkwkko...', '...okkkkkkkko...', '...oooooooooo...', '................', '................', '................', '................'])
+A['i_fiber_boots'] = ic(['................', '................', '................', '................', '...ooo....ooo...', '...oyo....oyo...', '...oyo....oyo...', '...oyo....oyo...', '...oyoo...oyoo..', '..oyyyyo.oyyyyo.', '..okkkko.okkkko.', '..oooooo.oooooo.', '................', '................', '................', '................'])
 A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()

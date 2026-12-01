@@ -172,6 +172,7 @@ ITEMS.egg.desc = 'A fresh white egg. Sells for 50g, or make mayonnaise.';
 for (const [id, c] of Object.entries(CROPS)) { const pid = 'preserved_' + id; ITEMS[pid] = { name: 'Preserved ' + c.name, sell: Math.round(c.sell * 2 + 40), icon: 'i_jar', desc: `A jar of ${c.name.toLowerCase()} put up for the winter.` }; MACH.preserves_jar.ins[id] = [pid, 1, 1200]; }
 for (const [id, M] of Object.entries(MACH)) { ITEMS[id] = { name: M.name, icon: M.tex, place: 'obj', mach: 1, desc: M.desc }; RECIPES.push({ out: id, n: 1, need: M.need }); }
 CRAFT_TABS.push(['Animals & machines', Object.keys(MACH)]);
+
 for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999;
 const machReady = o => MACH[o.t] && o.out && nowMin() >= o.done;
 const machLeft = o => { const m = Math.max(0, o.done - nowMin()); return m >= 1440 ? `${Math.ceil(m / 1440)} day${m >= 2880 ? 's' : ''}` : m >= 60 ? `${Math.round(m / 60)} hour${m >= 90 ? 's' : ''}` : 'a few minutes'; };
@@ -196,6 +197,33 @@ const DEBRIS = {
   apple: { tex: ['apple_tree'], hp: 8, tool: 'axe', tree: 'stump_apple', drop: () => ({ wood: 8 }) },
 };
 const MAX_EN = 270, CAN_MAX = 40;
+// ---------- RPG (1 Dec 2026): you fight with weapons, wear armour, and spend stat points; Fablemon fight on their own by role ----------
+const ROLES = {
+  tank: { name: 'Tank', desc: 'Gets in close and draws enemies onto itself, soaking up hits so you can attack.' },
+  melee: { name: 'Melee', desc: 'Runs in and strikes up close.' },
+  ranged: { name: 'Ranged', desc: 'Keeps its distance and fires shots at one enemy.' },
+  magic: { name: 'Magic', desc: 'Hangs back and casts spells that hit everything around the target.' },
+};
+const SPECIES = { emberkin: { name: 'Emberkin', type: 'Ember', role: 'melee', move: 'Flame Swipe', blurb: 'a fire fighter: it rushes in and slashes with burning claws.' } };
+const HERO_STATS = { str: ['Strength', 'More damage with your weapons.'], vit: ['Vitality', 'More health.'], def: ['Defence', 'Take less damage.'], agi: ['Agility', 'Attack and dodge more often.'] };
+const MON_STATS = { pow: ['Power', 'Stronger attacks and spells.'], vit: ['Vitality', 'More health.'], def: ['Defence', 'Takes less damage.'], spd: ['Speed', 'Attacks more often.'] };
+const HERO_BASE = { str: 5, vit: 5, def: 5, agi: 5 }, MON_BASE = { pow: 6, vit: 5, def: 4, spd: 5 }, PTS_PER_LV = 3;
+const WEAPONS = {
+  wood_sword: { name: 'Wooden Sword', atk: 4, kind: 'melee', cd: .45, reach: 22, need: { wood: 15 }, desc: 'A sturdy practice sword.' },
+  stone_sword: { name: 'Stone Sword', atk: 8, kind: 'melee', cd: .5, reach: 22, need: { stone: 20, wood: 5 }, desc: 'A heavy blade of sharpened stone.' },
+  slingshot: { name: 'Slingshot', atk: 5, kind: 'ranged', cd: .7, need: { wood: 8, fiber: 6 }, desc: 'Fires pebbles at range.' },
+  oak_staff: { name: 'Oak Staff', atk: 6, kind: 'magic', cd: 1, need: { wood: 20, fiber: 10 }, desc: 'Casts a slow bolt that bursts on everything nearby.' },
+};
+const ARMOUR = {
+  straw_hat: { name: 'Straw Hat', slot: 'head', def: 1, need: { fiber: 10 }, desc: 'Better than nothing.' },
+  stone_helm: { name: 'Stone Helm', slot: 'head', def: 3, need: { stone: 25 }, desc: 'Heavy, but it works.' },
+  fiber_tunic: { name: 'Fiber Tunic', slot: 'body', def: 2, need: { fiber: 20 }, desc: 'A woven tunic.' },
+  bark_armour: { name: 'Bark Armour', slot: 'body', def: 4, need: { wood: 30, fiber: 10 }, desc: 'Plates of hardened bark.' },
+  fiber_boots: { name: 'Fiber Boots', slot: 'feet', def: 1, agi: 1, need: { fiber: 12 }, desc: 'Light boots. +1 Agility.' },
+};
+for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need }); }
+for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from the ⚔ menu.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
+CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
 const DV = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
 let actHeld = false;
 
@@ -233,10 +261,19 @@ Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
   ownKeys: () => [...new Set(S.inv.filter(Boolean).map(s => s.id).concat(S.freeMats ? FREE_MATS : []))],
   getOwnPropertyDescriptor: (_, id) => ({ enumerable: true, configurable: true, value: invCount(id) }),
 }) });
+S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); S.equip = Object.assign({ head: null, body: null, feet: null }, S.equip || {});
+if (!S.mon.st) { S.mon.st = {}; S.mon.pts = (S.mon.lv - 1) * PTS_PER_LV; S.mon.hp = 20 + (MON_BASE.vit + S.mon.lv - 1) * 6; }
+if (!S.hero.hp) S.hero.hp = 40 + (HERO_BASE.vit + (S.hero.st.vit || 0)) * 8;
 S.weather = S.weather || (S.rain ? 'rain' : 'sun'); S.tomorrow = S.tomorrow || rollWeather(S.day + 1);
 const held = () => S.inv[S.sel];
 const save = () => { if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
-const monMax = () => 30 + S.mon.lv * 4, monNext = () => S.mon.lv * 20;
+const monNext = () => S.mon.lv * 20, heroNext = () => S.hero.lv * 25;
+const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
+const monMax = () => 20 + monStat('vit') * 6;
+const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && ARMOUR[id][k]) || 0), 0);
+const heroStat = k => HERO_BASE[k] + ((S.hero.st || {})[k] || 0) + eqBonus(k);
+const heroMax = () => 40 + heroStat('vit') * 8, heroDef = () => heroStat('def');
+const monRole = () => SPECIES.emberkin.role;
 const addItem = (id, n) => { const left = invAdd(id, n); if (left) toast('Your backpack is full!'); return left; };
 
 // ---------- map ----------
@@ -326,6 +363,7 @@ class Farm extends Phaser.Scene {
     this.mon = { x: this.p.x, y: this.p.y + 18, dir: 'down', act: null, inv: 0, t: 0 };
     if (S.mon.job) { this.mon.x = S.mon.job.x * T + 8; this.mon.y = S.mon.job.y * T + 12; }
     this.mspr = this.add.sprite(0, 0, 'ember', 1).setOrigin(.5, 30 / 32);
+    if (S.mon.down) { this.mspr.setAlpha(.5); this.time.delayedCall(30000, () => { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * .3)); this.mspr.setAlpha(1); ui(); }); }
     this.wilds = []; this.spawnWild(); this.spawnWild();
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
     this.rainG = this.add.graphics().setScrollFactor(0).setDepth(9001); this.drops = Array.from({ length: 70 }, () => [Math.random() * 1.2, Math.random()]);
@@ -336,9 +374,8 @@ class Farm extends Phaser.Scene {
     this.input.keyboard.on('keydown', ev => {
       if (modalOpen()) return;
       const n = '1234567890-='.indexOf(ev.key); if (n >= 0) select(n);
-      if ((ev.key === ' ' || ev.key === 'e' || ev.key === 'E') && this.battle) this.attack();
+      if (ev.key === 'k' || ev.key === 'K' || ev.key === 'Shift') this.heroDodge();
       if (ev.key === 'j' || ev.key === 'J') this.attack();
-      if (ev.key === 'k' || ev.key === 'K') this.dodge();
     });
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light();
     if (window._morning) showMorning(this);
@@ -422,7 +459,7 @@ class Farm extends Phaser.Scene {
     for (let k = 0; k < 40; k++) {
       const tx = Math.floor(rnd(MEADOW.x0, MEADOW.x1 + 1)), ty = Math.floor(rnd(MEADOW.y0, MEADOW.y1 + 1));
       if (blocked(tx, ty) || ter[ty][tx]) continue;
-      const lv = 3 + Math.floor(Math.random() * 3), w = { x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, max: 26 + lv * 3, cool: 0, act: null };
+      const lv = 3 + Math.floor(Math.random() * 3), w = { x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, max: 20 + lv * 6, atk: 3 + lv * 1.5, def: lv, cool: 0, act: null, aggro: false, home: [tx * T + 8, ty * T + 12] };
       w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, 'ember', 1).setOrigin(.5, 30 / 32); this.wilds.push(w); return;
     }
   }
@@ -499,6 +536,7 @@ class Farm extends Phaser.Scene {
   // ---------- actions ----------
   use() {
     if (this.p.act || this.p.step || this.battle || this.sleeping) return;
+    { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
     const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? h.id : ITEMS[h.id].seed ? 'seeds' : 'item';
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
@@ -562,7 +600,7 @@ class Farm extends Phaser.Scene {
   newDay(passedOut) {
     const prevSeason = seasonIdx(S.day);
     let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid;
-    S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax();
+    S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
     const si = seasonIdx(S.day), newSeason = si !== prevSeason; let died = 0;
     for (const s of Object.values(S.soil)) {
       if (s.c && s.w && !cropRipe(s.c)) { s.c.g++;
@@ -652,8 +690,8 @@ class Farm extends Phaser.Scene {
   update(_, ms) {
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = modalOpen() || this.sleeping ? [0, 0] : stickVec(this);
-    if (!b) this.tickClock(dt);
-    if (!b) {
+    this.tickClock(dt);
+    {
       if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
       if (!useDown) this.useLock = false;
@@ -663,16 +701,8 @@ class Farm extends Phaser.Scene {
       const last = this.trail[this.trail.length - 1];
       if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
       if (S.mon.job) this.workMon(dt);
-      else this.followMon(dt);
-      for (const w of this.wilds) { if (w.cool > 0) w.cool -= dt; this.wander(w, dt, MEADOW, 22);
-        if (w.cool <= 0 && (Math.hypot(w.x - p.x, w.y - p.y) < 20 || (!S.mon.job && Math.hypot(w.x - m.x, w.y - m.y) < 18))) { this.startBattle(w); break; } }
-    } else {
-      b.atkCd -= dt; b.dodgeCd -= dt; m.inv -= dt;
-      if (m.dash) { this.moveBy(m, m.dash.vx * dt, m.dash.vy * dt); if ((m.dash.t -= dt) <= 0) m.dash = null; }
-      else if (!m.act) { if (vx || vy) { const sp = 85 * dt; this.moveBy(m, vx * sp, vy * sp); m.dir = this.dirOf(vx, vy, m.dir); this.mspr.play('e_walk_' + m.dir, true); } else this.idleMon(m, this.mspr); }
-      if (!b.ending) this.foeAI(b.foe, dt);
-      for (const w of this.wilds) if (w !== b.foe) this.wander(w, dt, MEADOW, 22);
-      btnCool();
+      else if (!this.monFight(dt)) this.followMon(dt);
+      this.combat(dt);
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
@@ -753,9 +783,9 @@ const stick = { x: 0, y: 0, id: null };
   const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (window.scene && !modalOpen()) f(); });
   const ub = $('use'); ub.addEventListener('pointerdown', e => { e.preventDefault(); actHeld = true; try { ub.setPointerCapture(e.pointerId); } catch (_) {} });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; });
-  tap('atk', () => scene.attack()); tap('dodge', () => scene.dodge());
-  tap('run', () => { const b = scene.battle; if (b && !b.ending) { b.foe.cool = 5; b.foe.act = null; scene.endBattle('Got away safely'); } });
-  $('bInfo').addEventListener('click', info); $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => { if (!scene.battle) monMenu(); });
+  tap('dodge', () => scene.heroDodge && scene.heroDodge());
+
+  $('bInfo').addEventListener('click', info); $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu());
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -780,6 +810,7 @@ function ui() {
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = WX[S.weather || 'sun'].icon + ' ' + dateStr(); $('timeT').textContent = timeStr();
   $('enFill').style.height = (S.energy / MAX_EN * 100) + '%';
+  $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
   document.documentElement.style.setProperty('--s', slotSize() + 'px');
   const hb = $('hotbar'); hb.classList.toggle('min', hbMin);
   hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, i === S.sel ? 'on' : '')).join('') + `<button id="hbTab" aria-label="Hide or show the hotbar">${hbMin ? '▴' : '▾'}</button>`;
@@ -790,17 +821,8 @@ $('hotbar').addEventListener('pointerdown', e => {
   if (e.target.closest('#hbTab')) { hbMin = !hbMin; ui(); return; }
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
-function battleUi(on) {
-  $('battle').style.display = on ? 'flex' : 'none';
-  for (const id of ['atk', 'dodge', 'run']) $(id).style.display = on ? 'grid' : 'none';
-  $('use').style.display = on ? 'none' : 'grid'; $('hotbar').style.display = on ? 'none' : 'flex';
-  for (const id of ['top', 'topR', 'energy']) if ($(id)) $(id).style.visibility = on ? 'hidden' : 'visible';
-  if (!on || !scene.battle) return;
-  const f = scene.battle.foe;
-  $('myName').textContent = `${S.mon.name}  Lv ${S.mon.lv}`; $('myHp').style.width = (S.mon.hp / monMax() * 100) + '%'; $('myXp').style.width = (S.mon.xp / monNext() * 100) + '%';
-  $('foeName').textContent = `Wild Emberkin  Lv ${f.lv}`; $('foeHp').style.width = (f.hp / f.max * 100) + '%';
-}
-function btnCool() { const b = scene.battle; if (!b) return; $('atk').classList.toggle('cool', b.atkCd > 0); $('dodge').classList.toggle('cool', b.dodgeCd > 0); }
+function battleUi(on) { $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
+function btnCool() {}
 const modalOpen = () => $('modal').style.display === 'flex';
 function modal(html, wire) { $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
@@ -863,13 +885,17 @@ function openBag() {
     if (t && t.dataset.trash) trash(d.i); else if (t && t.dataset.i !== undefined) move(d.i, +t.dataset.i); draw(); };
 }
 function monMenu() {
-  const j = S.mon.job;
-  modal(`<h2>${S.mon.name}</h2><p>Level ${S.mon.lv} Ember Fablemon. ${'♥'.repeat(Math.floor((S.mon.bond || 0) / 200))} ${j ? 'It is working, warming the crops around it.' : 'It follows you, and fights for you in the meadow. Choose Work here and it will look after the crops around where you are standing.'}</p>
-    <p style="font-size:13px"><b>Job: ${JOBS.Ember.name}${jobLv() ? ' ★' + jobLv() : ''}</b> (${jobR() * 2 + 1}×${jobR() * 2 + 1} area). ${JOBS.Ember.desc} It gets better at its job the more it works.</p>
+  const j = S.mon.job, SP = SPECIES.emberkin, R = ROLES[SP.role], pts = S.mon.pts || 0;
+  const row = k => `<div class="row shop"><span><b>${MON_STATS[k][0]}</b> ${monStat(k)}<br><small>${MON_STATS[k][1]}</small></span>${pts ? `<button class="mbtn" data-ms="${k}">+1</button>` : ''}</div>`;
+  modal(`<h2>${S.mon.name}</h2><p>Level ${S.mon.lv} ${SP.type} Fablemon · ${S.mon.xp}/${monNext()} XP · Health ${S.mon.hp}/${monMax()}${S.mon.down ? ' (fainted)' : ''} ${'♥'.repeat(Math.floor((S.mon.bond || 0) / 200))}</p>
+    <p><b>Role: ${R.name}</b>. ${SP.name} is ${SP.blurb} Its attack: ${SP.move}. ${R.desc}</p>
+    <p><b>Stats</b>${pts ? ` <span style="color:#3A93B0">${pts} point${pts > 1 ? 's' : ''} to spend</span>` : ''}</p>${Object.keys(MON_STATS).map(row).join('')}
+    <p style="font-size:13px"><b>Job: ${JOBS.Ember.name}${jobLv() ? ' ★' + jobLv() : ''}</b> (${jobR() * 2 + 1}×${jobR() * 2 + 1} area). ${j ? 'It is working, so it won\'t fight.' : 'Choose Work here and it looks after the crops around where you are standing.'}</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mJob">${j ? 'Come with me' : 'Work here'}</button></div>`, () => {
     $('mClose').onclick = closeModal;
+    for (const b of document.querySelectorAll('[data-ms]')) b.onclick = () => { const k = b.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[k] = (S.mon.st[k] || 0) + 1; if (k === 'vit') S.mon.hp += 6; save(); ui(); monMenu(); };
     $('mJob').onclick = () => { if (j) { S.mon.job = null; toast(S.mon.name + ' is following you again'); }
-      else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will warm the crops around this spot'); scene.showArea(); } save(); closeModal(); };
+      else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will warm the crops around this spot'); scene.showArea && scene.showArea(); } save(); closeModal(); };
   });
 }
 function nameMon() {
@@ -1195,8 +1221,8 @@ function openCooking() {
 }
 function eatHeld(slot = S.sel) {
   const s = S.inv[slot], it = s && ITEMS[s.id]; if (!it || !it.eat) return false;
-  if (S.energy >= MAX_EN) { toast("You're not hungry right now."); return true; }
-  const gain = Math.min(it.eat, MAX_EN - S.energy); S.energy += gain; s.n--; if (!s.n) S.inv[slot] = null; save(); ui(); toast(`Ate ${it.name}. +${gain} energy`); return true;
+  if (S.energy >= MAX_EN && S.hero.hp >= heroMax()) { toast("You're not hungry right now."); return true; }
+  const gain = Math.min(it.eat, MAX_EN - S.energy); S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2)); s.n--; if (!s.n) S.inv[slot] = null; save(); ui(); toast(`Ate ${it.name}. +${gain} energy`); return true;
 }
 function openTrough(k) {
   const o = S.objs[k]; o.food = o.food || 0; const crops = Object.keys(CROPS).filter(id => S.bag[id]);
@@ -1208,6 +1234,141 @@ function openTrough(k) {
   });
 }
 
+
+
+// ---------- real-time fighting on the map: you, your Fablemon and wild Fablemon ----------
+const dmgCalc = (atk, def) => Math.max(1, Math.round(atk * rnd(.9, 1.1) - def * .5));
+Object.assign(Farm.prototype, {
+  startBattle() {}, endBattle() {}, attack() {}, dodge() {},
+  // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
+  heroAttack(Wp) {
+    const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now) return;
+    this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('agi') * .02);
+    const d = DV[p.dir], atk = Wp.atk + heroStat('str');
+    p.act = 'pick'; this.pspr.play('f_pick_' + p.dir); this.pspr.once('animationcomplete', () => { p.act = null; });
+    if (Wp.kind === 'melee') {
+      const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14;
+      const arc = this.add.arc(cx, cy, 11, 0, 360, false, 0xffffff, 0).setStrokeStyle(2, 0xF4E8CC, .9).setDepth(9990);
+      this.tweens.add({ targets: arc, scale: 1.5, alpha: 0, duration: 180, onComplete: () => arc.destroy() });
+      for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < Wp.reach) this.hit(w, dmgCalc(atk, w.def), p);
+    } else this.shoot(p.x + d[0] * 6, p.y - 10, d[0], d[1], Wp.kind === 'magic' ? { spd: 110, col: 0x9C7BE0, r: 3, dmg: atk * 1.2, splash: 22, from: 'hero' } : { spd: 200, col: 0x978072, r: 2, dmg: atk, from: 'hero' });
+  },
+  heroDodge() {
+    const p = this.p, now = this.time.now; if (p.act || p.step || (this.dodgeCd || 0) > now || modalOpen()) return;
+    this.dodgeCd = now + Math.max(500, 1200 - heroStat('agi') * 20); this.heroInv = now + 400;
+    const d = DV[p.dir]; let n = 0; while (n < 2 && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
+    if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; }
+    this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
+  },
+  shoot(x, y, dx, dy, o) { const n = Math.hypot(dx, dy) || 1; const b = { x, y, vx: dx / n * o.spd, vy: dy / n * o.spd, life: 1.4, ...o }; b.spr = this.add.circle(x, y, o.r, o.col).setStrokeStyle(1, 0x3A3A50).setDepth(9985); (this.shots = this.shots || []).push(b); },
+  // hit a wild Fablemon (it turns on whoever hit it)
+  hit(w, dmg, from) {
+    if (w.hp <= 0) return; w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
+    const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
+    this.floatNum(w.x, w.y - 30, dmg, '#fff'); w.act = 'hit'; w.spr.play('e_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; });
+    if (w.hp <= 0) this.defeat(w);
+  },
+  floatNum(x, y, v, col) { const t = this.add.text(x, y, (typeof v === 'number' ? '-' : '') + v, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: col, stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
+    this.tweens.add({ targets: t, y: y - 12, alpha: 0, duration: 750, onComplete: () => t.destroy() }); },
+  defeat(w) {
+    w.act = 'faint'; w.spr.play('e_faint');
+    w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
+    const xp = 10 + w.lv * 3, gold = w.lv * 5; S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
+    S.hero.xp += xp; while (S.hero.xp >= heroNext()) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `You reached level ${S.hero.lv}! +${PTS_PER_LV} stat points (⚔ menu)`; }
+    if (!S.mon.job && !S.mon.down) { S.mon.xp += xp; while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (🐾 menu)`; } }
+    toast(msg, 2400); ui(); save();
+  },
+  // you or your Fablemon take a hit
+  hurtHero(dmg, from) {
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500;
+    S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
+    if (S.hero.hp <= 0) { for (const w of this.wilds) { w.aggro = false; w.cool = 4; } this.sleeping = true;
+      fadeThen(() => { S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; window._spawn = 'bed'; save(); this.scene.start('house'); }, () => toast('You were knocked out and woke up at home.', 2800)); }
+  },
+  hurtMon(dmg) {
+    const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500;
+    S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg - Math.round(monStat('def') * .5))); this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
+    m.act = 'hit'; this.mspr.play('e_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
+    if (S.mon.hp <= 0) { S.mon.down = true; m.act = 'faint'; this.mspr.play('e_faint'); toast(`${S.mon.name} fainted. It'll be back on its feet in a minute.`, 2400);
+      this.mspr.once('animationcomplete', () => { this.mspr.setAlpha(.5); m.act = null; });
+      this.time.delayedCall(60000, () => { if (S.mon.down) { S.mon.down = false; S.mon.hp = Math.round(monMax() * .3); this.mspr.setAlpha(1); ui(); } }); }
+  },
+  // the Fablemon fights by its role; returns true while it's busy fighting
+  monFight(dt) {
+    const m = this.mon, p = this.p; if (S.mon.down || m.act === 'hit' || m.act === 'faint') return false;
+    const foes = this.wilds.filter(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
+    if (!foes.length) { if (m.act === 'atk') m.act = null; return false; }
+    const f = foes.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0], dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy) || 1, role = monRole();
+    const want = role === 'ranged' ? 70 : role === 'magic' ? 60 : 16, sp = 90 * dt;
+    if (!m.act) { m.dir = this.dirOf(dx, dy, m.dir);
+      if (d > want + 6) { this.moveBy(m, dx / d * sp, dy / d * sp); this.mspr.play('e_walk_' + m.dir, true); }
+      else if (d < want - 14 && role !== 'melee' && role !== 'tank') { this.moveBy(m, -dx / d * sp, -dy / d * sp); this.mspr.play('e_walk_' + m.dir, true); }
+      else this.idleMon(m, this.mspr); }
+    if (role === 'tank') for (const w of foes) if (Math.hypot(w.x - m.x, w.y - m.y) < 60) w.target = 'mon';
+    const now = this.time.now, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30);
+    if (!m.act && (this.monCd || 0) < now && d <= want + 8) {
+      this.monCd = now + cd; m.act = 'atk'; this.mspr.play('e_atk_' + m.dir); this.time.delayedCall(420, () => { if (m.act === 'atk') m.act = null; });
+      const pow = monStat('pow');
+      if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
+        this.hit(f, dmgCalc(pow * (role === 'tank' ? .8 : 1.3), f.def), m);
+        if (role === 'melee') { const fl = this.add.circle(f.x, f.y - 10, 7, 0xF29A2B, .75).setBlendMode(Phaser.BlendModes.ADD).setDepth(9986); this.tweens.add({ targets: fl, scale: 1.8, alpha: 0, duration: 260, onComplete: () => fl.destroy() }); } } });
+      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon' }));
+    }
+    return true;
+  },
+  // wild Fablemon: wander until you come close or hit them, then chase, wind up ("!") and strike
+  combat(dt) {
+    const p = this.p, m = this.mon, now = this.time.now;
+    for (const w of [...this.wilds]) {
+      if (w.hp <= 0 || w.act === 'faint') continue; if (w.cool > 0) w.cool -= dt;
+      const dp = Math.hypot(w.x - p.x, w.y - p.y);
+      if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
+      if (w.aggro && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
+      if (!w.aggro) { this.wander(w, dt, MEADOW, 22); continue; }
+      if (w.act === 'hit') continue;
+      const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
+      w.t -= dt;
+      if (w.act === 'wind') { if (w.t <= 0) { w.act = 'strike'; w.spr.play('e_atk_' + w.dir);
+        this.time.delayedCall(170, () => { if (w.hp > 0 && Math.hypot(tgt.x - w.x, tgt.y - w.y) < 26) { const dmg = dmgCalc(w.atk, tgt === p ? heroDef() : monStat('def')); if (tgt === p) this.hurtHero(dmg, w); else this.hurtMon(dmg); } });
+        w.spr.once('animationcomplete', () => { if (w.act === 'strike') { w.act = null; w.t = rnd(.8, 1.3); } }); } continue; }
+      if (w.act === 'strike') continue;
+      w.dir = this.dirOf(dx, dy, w.dir);
+      if (d > 20) { this.moveBy(w, dx / d * 46 * dt, dy / d * 46 * dt); w.spr.play('e_walk_' + w.dir, true); }
+      else { w.spr.anims.stop(); w.spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[w.dir] * 4 + 1);
+        if (w.t <= 0) { w.act = 'wind'; w.t = .55; const ex = this.add.text(w.x, w.y - 32, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(500, () => ex.destroy()); } }
+    }
+    // shots in flight
+    for (const b of [...(this.shots || [])]) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.spr.setPosition(b.x, b.y);
+      const hitW = this.wilds.find(w => w.hp > 0 && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);
+      if (hitW || b.life <= 0 || blocked(Math.floor(b.x / T), Math.floor((b.y + 8) / T)) && !hitW && b.life < 1.3) {
+        const src = b.from === 'hero' ? p : m;
+        if (b.splash) { const cx = hitW ? hitW.x : b.x, cy = hitW ? hitW.y : b.y + 10; const fl = this.add.circle(cx, cy - 8, 6, b.col, .7).setBlendMode(Phaser.BlendModes.ADD).setDepth(9986); this.tweens.add({ targets: fl, scale: 3.5, alpha: 0, duration: 300, onComplete: () => fl.destroy() });
+          for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - cy) < b.splash) this.hit(w, dmgCalc(b.dmg, w.def), src); }
+        else if (hitW) this.hit(hitW, dmgCalc(b.dmg, hitW.def), src);
+        b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); } }
+    const fighting = this.wilds.some(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
+    if (fighting !== this.wasFighting) { this.wasFighting = fighting; battleUi(fighting); }
+    // out of a fight you slowly get your breath back
+    if (!fighting && S.hero.hp < heroMax() && (this.regenT = (this.regenT || 0) + dt) > 3) { this.regenT = 0; S.hero.hp = Math.min(heroMax(), S.hero.hp + 1); ui(); }
+  },
+});
+// the ⚔ character menu: level, stats to spend points on, and armour
+function heroMenu() {
+  const H = S.hero, row = k => `<div class="row shop"><span><b>${HERO_STATS[k][0]}</b> ${heroStat(k)}<br><small>${HERO_STATS[k][1]}</small></span>${H.pts ? `<button class="mbtn" data-st="${k}">+1</button>` : ''}</div>`;
+  const slot = sl => { const id = S.equip[sl]; return `<div class="row shop"><span><b>${{ head: 'Head', body: 'Body', feet: 'Feet' }[sl]}</b><br><small>${id ? `${ARMOUR[id].name} (Defence +${ARMOUR[id].def})` : 'Nothing'}</small></span>${id ? `<button class="mbtn" data-off="${sl}">Take off</button>` : ''}</div>`; };
+  const wear = Object.keys(ARMOUR).filter(id => S.bag[id]);
+  modal(`<h2>You</h2><p>Level ${H.lv} · ${H.xp}/${heroNext()} XP · Health ${S.hero.hp}/${heroMax()} · Defence ${heroDef()}</p>
+    <div class="bar x"><i style="width:${H.xp / heroNext() * 100}%"></i></div>
+    <p><b>Stats</b>${H.pts ? ` <span style="color:#3A93B0">${H.pts} point${H.pts > 1 ? 's' : ''} to spend</span>` : ''}</p>${Object.keys(HERO_STATS).map(row).join('')}
+    <p><b>Armour</b></p>${['head', 'body', 'feet'].map(slot).join('')}
+    ${wear.length ? `<p style="font-size:13px">In your backpack: ${wear.map(id => `<button class="mbtn" data-on="${id}" style="font-size:12px;padding:4px 8px;margin:2px">Wear ${ARMOUR[id].name}</button>`).join('')}</p>` : ''}
+    <p style="font-size:12px;opacity:.75">Weapons: hold a sword, slingshot or staff on your hotbar and press USE. Make them with 🔨.</p>${closeBtn}`, () => {
+    $('mClose').onclick = closeModal;
+    for (const b of document.querySelectorAll('[data-st]')) b.onclick = () => { const k = b.dataset.st; if (!H.pts) return; H.pts--; H.st[k] = (H.st[k] || 0) + 1; if (k === 'vit') H.hp += 8; save(); ui(); heroMenu(); };
+    for (const b of document.querySelectorAll('[data-off]')) b.onclick = () => { const sl = b.dataset.off, id = S.equip[sl]; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); heroMenu(); };
+    for (const b of document.querySelectorAll('[data-on]')) b.onclick = () => { const id = b.dataset.on, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; save(); ui(); heroMenu(); };
+  });
+}
 
 // ---------- the farmhouse (from the original game's house.js): walk in through the door, sleep in the bed, furnish it ----------
 const FURN = {
