@@ -84,6 +84,47 @@ A['i_honey'] = uri(pix([
  '................', '................', '.....oooooo.....', '....owwWWwwo....', '.....oooooo.....', '....oYYYYYYo....',
  '...oYyyYYYYYo...', '...oYyYYYYYYo...', '...oYYYYYYYgo...', '...oYYYYYYggo...', '...oYYYYYgggo...', '....oggggggo....',
  '.....oooooo.....', '................', '................', '................'], dict(PAL, Y=(242, 178, 43), y=(255, 226, 120), g=(201, 130, 33))))
+
+# ---- batch 1 (1 Dec 2026): the rest of the original game's craftable farm objects ----
+from PIL import ImageDraw
+for k, f in {'well_stone': 'Props_and_Buildings_16x16/Well_Stone', 'trough_f': 'Props_and_Buildings_16x16/Drinking_Trough_Horizontal_Full',
+             'trough_e': 'Props_and_Buildings_16x16/Drinking_Trough_Horizontal_Empty', 'farmstand': 'Props_and_Buildings_16x16/Market_Stand_Pink_Small',
+             'rockery': 'Props_and_Buildings_16x16/Rock_Small_Silver_Stone', 'sap_apple': 'Fruit_Trees_16x16/Fruit_Tree_Small_Apple',
+             'apple_tree': 'Fruit_Trees_16x16/Fruit_Tree_Apple_Fruitless', 'stump_apple': 'Fruit_Trees_16x16/Tree_Trunk_Apple'}.items():
+    A[k] = uri(L(f'{SF}/{f}_16x16.png'))
+mine = Image.new('RGBA', (48, 32))
+mine.alpha_composite(L(f'{SF}/Props_and_Buildings_16x16/Rock_Big_Blue_Stone_16x16.png'), (0, 0))
+mine.alpha_composite(L(f'{SF}/Props_and_Buildings_16x16/Rock_Medium_Gold_Stone_16x16.png'), (16, 0))
+A['o_mine'] = uri(mine)
+# placeholders (no pack art yet): simple shapes in the project palette, flagged for replacement
+INKc = (58, 58, 80, 255); WD = (181, 117, 77, 255); WL = (218, 164, 99, 255); WK = (120, 78, 58, 255)
+SA, SB, SC = (113, 100, 103, 255), (151, 128, 114, 255), (195, 172, 144, 255); IR, IM = (86, 89, 114, 255), (139, 139, 171, 255)
+G1, G2, G3 = (46, 95, 58, 255), (64, 135, 63, 255), (100, 182, 59, 255); FR, FY, FW = (224, 82, 94, 255), (242, 178, 43, 255), (240, 236, 220, 255)
+def ph(w, h, f):
+    im = Image.new('RGBA', (w, h)); d = ImageDraw.Draw(im); f(d); return im
+def box(d, x0, y0, x1, y1, fill): d.rectangle([x0, y0, x1, y1], fill=INKc); d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=fill)
+def flowers(d, xs, y):
+    for i, x in enumerate(xs): c = (FR, FY, FW)[i % 3]; d.rectangle([x, y, x + 1, y + 1], fill=c)
+A['o_lantern'] = uri(ph(16, 32, lambda d: (box(d, 6, 10, 9, 31, WK), box(d, 3, 2, 12, 11, IR), d.rectangle([5, 4, 10, 9], fill=FY))))
+A['o_lamp'] = uri(ph(16, 48, lambda d: (box(d, 6, 12, 9, 47, IR), box(d, 4, 44, 11, 47, IR), box(d, 2, 2, 13, 13, IR), d.rectangle([4, 5, 11, 11], fill=FY))))
+A['o_barrel'] = uri(ph(16, 20, lambda d: (d.rounded_rectangle([2, 1, 13, 19], 3, fill=INKc), d.rounded_rectangle([3, 2, 12, 18], 2, fill=WD), d.rectangle([3, 5, 12, 6], fill=IR), d.rectangle([3, 14, 12, 15], fill=IR), d.rectangle([5, 3, 6, 17], fill=WL))))
+A['o_bench'] = uri(ph(48, 20, lambda d: (box(d, 2, 2, 45, 7, WD), box(d, 1, 9, 46, 13, WL), box(d, 4, 13, 7, 19, WK), box(d, 40, 13, 43, 19, WK))))
+A['o_planter'] = uri(ph(48, 22, lambda d: (d.ellipse([3, 2, 44, 12], fill=G2), flowers(d, range(6, 42, 4), 4), flowers(d, range(8, 42, 5), 8), box(d, 1, 10, 46, 21, SB), d.rectangle([2, 11, 45, 12], fill=SC))))
+A['o_flowerbed'] = uri(ph(48, 26, lambda d: (d.ellipse([1, 2, 46, 25], fill=INKc), d.ellipse([2, 3, 45, 24], fill=SB), d.ellipse([6, 6, 41, 20], fill=G2), flowers(d, range(10, 38, 4), 9), flowers(d, range(12, 38, 5), 14))))
+A['o_hedge'] = uri(ph(32, 24, lambda d: (d.rounded_rectangle([0, 2, 31, 23], 4, fill=INKc), d.rounded_rectangle([1, 3, 30, 22], 3, fill=G2), d.rectangle([3, 5, 28, 9], fill=G3), d.rectangle([1, 18, 30, 22], fill=G1))))
+A['o_gbush'] = uri(ph(16, 16, lambda d: (d.ellipse([1, 2, 14, 15], fill=INKc), d.ellipse([2, 3, 13, 14], fill=G2), d.ellipse([4, 4, 9, 8], fill=G3))))
+A['o_wildflowers'] = uri(ph(16, 12, lambda d: ([d.rectangle([x, 6, x, 11], fill=G2) for x in (2, 5, 8, 11, 13)], flowers(d, (1, 4, 7, 10, 12), 4), flowers(d, (3, 9), 1))))
+A['o_wall'] = uri(ph(64, 24, lambda d: (box(d, 0, 4, 63, 23, SB), d.rectangle([1, 5, 62, 7], fill=SC), [d.line([x, 8, x, 22], fill=SA) for x in range(8, 64, 12)], d.line([1, 15, 62, 15], fill=SA))))
+A['o_pillar'] = uri(ph(16, 28, lambda d: (box(d, 2, 4, 13, 27, SB), box(d, 1, 1, 14, 6, SC))))
+A['o_pot'] = uri(ph(16, 20, lambda d: (d.rectangle([3, 17, 12, 19], fill=WK), d.polygon([(5, 17), (8, 12), (11, 17)], fill=FY), d.ellipse([2, 3, 13, 14], fill=INKc), d.ellipse([3, 4, 12, 13], fill=IR), d.rectangle([3, 4, 12, 6], fill=IM))))
+A['gate_c'] = uri(ph(16, 16, lambda d: (box(d, 0, 2, 3, 15, WD), box(d, 12, 2, 15, 15, WD), box(d, 3, 5, 12, 7, WL), box(d, 3, 10, 12, 12, WL), d.line([4, 11, 11, 6], fill=WK))))
+A['gate_o'] = uri(ph(16, 16, lambda d: (box(d, 0, 2, 3, 15, WD), box(d, 12, 2, 15, 15, WD), box(d, 3, 4, 5, 13, WL))))
+A['i_cpath'] = uri(L(f'{P}/1_Terrains_16x16.png').crop((9 * 16, 16, 10 * 16, 32)))
+def meal(base):
+    im = Image.new('RGBA', (16, 16)); d = ImageDraw.Draw(im); d.ellipse([0, 8, 15, 15], fill=INKc); d.ellipse([1, 9, 14, 14], fill=FW)
+    b = L(f'{ICO}/Icons_16x16_{base}.png').resize((12, 12), Image.NEAREST); im.alpha_composite(b, (2, 0)); return im
+for k, f in {'i_roast_turnip': 'Crops_Turnip', 'i_glazed_carrots': 'Crops_ Carrot', 'i_tomato_salad': 'Crops_Tomato', 'i_pumpkin_pie': 'Crops_Pumpkin', 'i_corn_chowder': 'Crops_ Corn'}.items():
+    A[k] = uri(meal(f))
 A['ember'] = uri(L(os.path.join(ROOT, 'art', 'fablemon', 'emberkin_sheet.png')))   # approved master (Art Bible s.7)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
