@@ -469,7 +469,7 @@ class Farm extends Phaser.Scene {
   constructor(key = 'farm') { super(key); }
   preload() {
     for (const [k, v] of Object.entries(ASSETS)) {
-      if (k.startsWith('ui_') || k.startsWith('mk_')) continue;
+      if (k.startsWith('ui_') || k.startsWith('mk_') || k.startsWith('jk_')) continue;
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
@@ -517,6 +517,8 @@ class Farm extends Phaser.Scene {
       if (ev.key === 'k' || ev.key === 'K' || ev.key === 'Shift') this.heroDodge();
       if (ev.key === 'j' || ev.key === 'J') this.attack();
       if (ev.key === 'm' || ev.key === 'M') openMap();
+      if (ev.key === 'i' || ev.key === 'I') openBag();
+      if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('you'); }
     });
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light();
     this.startGuide();
@@ -1025,9 +1027,9 @@ const stick = { x: 0, y: 0, id: null };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; });
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
 
-  for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || k.startsWith('ui_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
-  for (const [b, k] of [['bHero', 'hero'], ['bMon', 'mon'], ['bCraft', 'craft'], ['bMap', 'map'], ['bInfo', 'gear']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
-  $('bInfo').addEventListener('click', openSettings); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu()); $('bMap').addEventListener('click', () => openMap());
+  for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || k.startsWith('ui_') || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
+  for (const [b, k] of [['bJournal', 'journal']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
+  $('bJournal').addEventListener('click', () => openJournal(J ? J.tab : 'you')); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -1078,32 +1080,6 @@ function autoTool(fx, fy) {
   const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
   if (!want || (h && h.id === want)) return; const i = S.inv.findIndex((q, k) => k < HOT && q && q.id === want); if (i >= 0) { S.sel = i; ui(); }
 }
-function openSettings() {
-  const seg = (a, cur, list) => `<div class="seg">${list.map(([v, l]) => `<button class="kb${String(cur) === String(v) ? ' go' : ''}" data-k="${a}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const m = opts.controls;
-  kitMenu({ btn: 'bInfo', icon: 'ui_top_gear', title: () => 'Settings',
-    size: tall => tall ? [176, 312] : [330, 178],
-    render: tall => `<div class="setg" style="--sc:${tall ? 1 : 2}">
-      <div class="kin"><b>Controls</b>${seg('ctl', m, [['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']])}
-        <small>${m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you are holding on them. Hold to keep swinging.' : m === 'dpad' ? 'Walk with the arrow buttons (press between two for diagonals) and press USE.' : 'Walk with the joystick and press USE.'}</small>
-        <div class="row2"><button class="kb${opts.autoTool ? ' go' : ''}" data-k="auto">${opts.autoTool ? '✓ ' : ''}Auto-switch to the right tool</button></div></div>
-      <div class="kin"><b>Screen</b><div class="row2"><button class="kb" data-k="hud">Move and resize the controls</button></div><small>Drag the joystick and buttons wherever suits your thumbs.</small></div>
-      <div class="kin"><b>Your game</b><div class="row2"><button class="kb go" data-k="save">Save now</button><button class="kb" data-k="backup">Back up</button><button class="kb" data-k="restore">Restore</button></div>
-        <small>The game also saves as you play and each night. Back up copies your whole save as text you can keep somewhere safe.</small>
-        <div class="row2"><button class="kb${S.freeMats ? ' go' : ''}" data-k="free">${S.freeMats ? '✓ ' : ''}Unlimited materials (testing)</button><button class="kb" data-k="wipe">Start over</button></div></div>
-      <div class="kin"><b>Help</b><div class="row2"><button class="kb" data-k="help">How to play</button></div><small>Keyboard: WASD or arrows to walk, Space to use, J to attack, K to dodge, 1–0 for the hotbar, M for the map. Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small></div></div>`,
-    click: el => { const k = el.dataset.k;
-      if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); toast(opts.controls === 'tap' ? 'Tap to go' : opts.controls === 'dpad' ? 'Arrow buttons' : 'Joystick', 1100); }
-      if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
-      if (k === 'hud') { KM.close(); return setTimeout(() => hudEdit(true), 220); }
-      if (k === 'save') { save(); toast('Saved'); }
-      if (k === 'backup') { KM.close(); return setTimeout(backupSave, 220); }
-      if (k === 'restore') { KM.close(); return setTimeout(restoreSave, 220); }
-      if (k === 'free') { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fiber and money' : 'Back to normal'); }
-      if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to wipe'; return; } localStorage.removeItem(SAVE); location.reload(); return; }
-      if (k === 'help') { KM.close(); return setTimeout(info, 220); }
-      KM.draw(); } });
-}
 function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE) || '')));
   modal(`<h2>Back up</h2><p>This is your whole save. Copy it and keep it somewhere safe, like a note on your phone.</p><textarea id="mSave" readonly style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text">${txt}</textarea>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mCopy">Copy</button></div>`, () => {
@@ -1143,7 +1119,7 @@ $('hotbar').addEventListener('pointerdown', e => {
 });
 function battleUi(on) { $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
-const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show');
+const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 function modal(html, wire) { $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
 function fadeThen(mid, after) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid(); setTimeout(() => { f.classList.remove('on'); setTimeout(() => after && after(), 400); }, 150); }, 600); }
@@ -1180,84 +1156,6 @@ const rarity = id => /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /cry
 const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Charm']];
 const bagOpen = () => $('inv').classList.contains('show');
 const cssUrl = k => `url(${ASSETS[k]})`;
-function openBag() {
-  if (bagOpen() || modalOpen()) return;
-  let pick = -1, eqPick = null, tab = 'all', drag = null, busy = true;
-  const inv = $('inv'), sat = $('satch'), pan = $('ipan');
-  for (const [v, k] of [['--panel', 'ui_panel'], ['--plaque', 'ui_plaque'], ['--tab', 'ui_tab'], ['--tabon', 'ui_tab_on'], ['--close', 'ui_close'], ['--closed', 'ui_close_down'], ['--tray', 'ui_tray'],
-    ['--slot', 'ui_slot'], ['--goldbar', 'ui_goldbar'], ['--bin', 'ui_bin'], ['--binopen', 'ui_bin_open']]) inv.style.setProperty(v, cssUrl(k));
-  // fit the panel to the screen: wide screens put the gear beside a 12-wide grid, tall screens stack it over a 6-wide grid
-  const lay = () => { const tall = innerWidth < innerHeight * 1.15, cols = tall ? 6 : 12, nw = tall ? 172 : 352, nh = tall ? 262 : 150;
-    const k = Math.max(1.5, Math.min(4, Math.floor(Math.min(innerWidth * .97 / nw, innerHeight * .94 / nh) * 2) / 2));
-    inv.style.setProperty('--k', k); inv.style.setProperty('--sl', 20 * k + 'px'); pan.style.setProperty('--cols', cols); pan.style.setProperty('--rows', INV / cols); pan.classList.toggle('tall', tall); return k; };
-  const slotBg = (i, s) => { const r = s ? rarity(s.id) : ''; return i === pick ? 'ui_slot_sel' : i === S.sel ? 'ui_slot_hot' : r ? 'ui_slot_' + r : 'ui_slot'; };
-  const islot = (i, s) => `<div class="islot" data-i="${i}" style="--slot:${cssUrl(slotBg(i, s))}">${s ? `<img class="px" src="${ASSETS[ITEMS[s.id].icon]}">${s.n > 1 ? `<b>${s.n}</b>` : ''}` : ''}</div>`;
-  const render = () => {
-    const show = i => tab === 'all' || (S.inv[i] && itemTab(S.inv[i].id) === tab);
-    let cells = ''; for (let i = 0; i < INV; i++) { if (!show(i)) continue; cells += islot(i, S.inv[i]); if (tab === 'all' && i === HOT - 1) cells += '<div class="hr"></div>'; }
-    if (tab !== 'all' && !cells) cells = '<div style="grid-column:1/-1;opacity:.7;font-size:calc(5.5px*var(--k));padding:calc(4px*var(--k))">Nothing here yet.</div>';
-    const eq = EQ_SLOTS.map(([sl, nm]) => { const id = S.equip[sl]; return `<div class="islot" data-eq="${sl}" title="${nm}" style="--slot:${cssUrl(eqPick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : 'ui_eq_' + sl)}">${id ? `<img class="px" src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; }).join('');
-    const s = pick >= 0 ? S.inv[pick] : null, it = s ? ITEMS[s.id] : eqPick ? ITEMS[S.equip[eqPick]] : null;
-    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
-      : `<span style="opacity:.8">Tap an item, then tap another slot to move it, or drag it. ${tab === 'all' ? 'The row above the line is your hotbar. ' : ''} Drop things on the bin to throw them away.</span><button class="ib" data-act="sort">↕ Sort</button>`;
-    pan.innerHTML = `<div class="top"><div class="plq">Backpack</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
-      <div class="body"><div class="side"><div class="eq">${eq}</div><div class="gb"><div class="gold"><img class="px" src="${ASSETS.ui_pouch}" style="width:calc(16px*var(--k));height:calc(16px*var(--k))"><div class="gbar">${S.gold.toLocaleString()}g</div></div><div class="bin" data-trash="1" title="Throw away"></div></div></div>
-      <div class="tray"><div class="grid2">${cells}</div></div></div><div class="info">${info}</div>`;
-  };
-  const draw = () => { render(); ui(); };
-  const move = (a, b) => { if (a === b) return; const A = S.inv[a], B = S.inv[b];
-    if (A && B && A.id === B.id) { const k = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k; A.n -= k; if (!A.n) S.inv[a] = null; } else { S.inv[a] = B; S.inv[b] = A; } save(); };
-  const trash = i => { const s = S.inv[i]; if (!s) return; if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); };
-  const wear = i => { const s = S.inv[i]; if (!s || !ITEMS[s.id].armour) return; const sl = ITEMS[s.id].armour, old = S.equip[sl]; S.inv[i] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast(`Wearing ${itemName(s.id)}`); save(); };
-  const takeOff = sl => { const id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); };
-  const sortBag = () => { const sl = S.inv; for (let i = 0; i < INV; i++) { const a = sl[i]; if (!a) continue; for (let j = i + 1; j < INV && a.n < ITEMS[a.id].stack; j++) { const b = sl[j]; if (b && b.id === a.id) { const k = Math.min(ITEMS[a.id].stack - a.n, b.n); a.n += k; b.n -= k; if (!b.n) sl[j] = null; } } }
-    const cat = id => { const t = ITEMS[id]; return t.tool ? 0 : t.seed ? 1 : CROPS[id] ? 2 : t.place ? 4 : 3; };
-    const rest = sl.slice(HOT).filter(Boolean).sort((a, b) => cat(a.id) - cat(b.id) || itemName(a.id).localeCompare(itemName(b.id))); for (let i = HOT; i < INV; i++) sl[i] = rest[i - HOT] || null; save(); };
-  pan.onclick = e => { if (busy) return; const b = e.target.closest('[data-tab],[data-act]'); if (!b) return;
-    if (b.dataset.tab) { tab = b.dataset.tab; pick = -1; eqPick = null; return draw(); }
-    const a = b.dataset.act;
-    if (a === 'close') return closeBag();
-    if (a === 'eat') { eatHeld(pick); if (!S.inv[pick]) pick = -1; }
-    if (a === 'wear') { wear(pick); pick = -1; } if (a === 'off') { takeOff(eqPick); eqPick = null; } if (a === 'sort') sortBag(); draw(); };
-  pan.onpointerdown = e => { if (busy) return; const el = e.target.closest('.islot,.bin'); if (!el) return; e.preventDefault();
-    if (el.dataset.trash) { if (pick >= 0) { trash(pick); pick = -1; draw(); } return; }
-    if (el.dataset.eq) { const sl = el.dataset.eq;
-      if (pick >= 0 && S.inv[pick] && ITEMS[S.inv[pick].id].armour === sl) { wear(pick); pick = -1; } else if (pick >= 0) toast("That doesn't go there.");
-      else eqPick = eqPick === sl || !S.equip[sl] ? null : sl; return draw(); }
-    eqPick = null; drag = { i: +el.dataset.i, x: e.clientX, y: e.clientY, moved: false, ghost: null, has: !!S.inv[+el.dataset.i] }; };
-  const onMove = e => { if (!drag || !drag.has) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; pick = -1; const g = document.createElement('img'); g.src = ASSETS[ITEMS[S.inv[drag.i].id].icon]; g.className = 'dragghost'; g.style.zIndex = 30; document.body.appendChild(g); drag.ghost = g; }
-    if (drag.ghost) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; const el = document.elementFromPoint(e.clientX, e.clientY), bin = pan.querySelector('.bin'); if (bin) bin.classList.toggle('hot', !!(el && el.closest('.bin'))); } };
-  const onUp = e => { if (!drag) return; const d = drag; drag = null; if (d.ghost) d.ghost.remove();
-    if (!d.moved) { if (pick < 0) { if (d.has) pick = d.i; } else { move(pick, d.i); pick = -1; } return draw(); }
-    const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest('.islot,.bin');
-    if (t && t.dataset.trash) trash(d.i); else if (t && t.dataset.eq) { if (ITEMS[S.inv[d.i].id].armour === t.dataset.eq) wear(d.i); else toast("That doesn't go there."); }
-    else if (t && t.dataset.i !== undefined) move(d.i, +t.dataset.i); draw(); };
-  addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
-  inv.onpointerdown = e => { if (!busy && e.target === inv) closeBag(); };
-  const onResize = () => { lay(); render(); }; addEventListener('resize', onResize);
-  // the satchel: from the button to the middle of the screen while its 6 frames play (slow start, quick finish), then the panel grows out of it
-  const k = lay(); render(); inv.classList.add('show');
-  const btn = $('bBag').getBoundingClientRect(), half = 30 * k, cx = innerWidth / 2 - half, cy = innerHeight / 2 - half;
-  const from = `translate(${btn.left + btn.width / 2 - half}px,${btn.top + btn.height / 2 - half}px) scale(${btn.width / (60 * k)})`, mid = `translate(${cx}px,${cy}px) scale(1.12)`, at = `translate(${cx}px,${cy}px) scale(1)`;
-  const frames = t => t.forEach((ms, f) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
-  sat.src = ASSETS.ui_bag0; sat.style.opacity = 1; $('bBag').style.visibility = 'hidden';
-  sat.animate([{ transform: from }, { transform: mid, offset: .7 }, { transform: at }], { duration: 300, easing: 'cubic-bezier(.25,.8,.35,1)', fill: 'forwards' });
-  frames([0, 110, 175, 220, 255, 285]);
-  setTimeout(() => { inv.classList.add('dim'); pan.classList.add('open'); sat.animate([{ opacity: 1, transform: at }, { opacity: 0, transform: `translate(${cx}px,${cy}px) scale(1.25)` }], { duration: 180, easing: 'ease-in', fill: 'forwards' }); }, 290);
-  setTimeout(() => { busy = false; }, 420);
-  function closeBag() {
-    if (busy) return; busy = true; pick = -1; eqPick = null;
-    removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('resize', onResize);
-    pan.classList.remove('open'); inv.classList.remove('dim');
-    const b2 = $('bBag').getBoundingClientRect(), k2 = parseFloat(inv.style.getPropertyValue('--k')), h2 = 30 * k2, c2x = innerWidth / 2 - h2, c2y = innerHeight / 2 - h2;
-    const at2 = `translate(${c2x}px,${c2y}px) scale(1)`, home = `translate(${b2.left + b2.width / 2 - h2}px,${b2.top + b2.height / 2 - h2}px) scale(${b2.width / (60 * k2)})`;
-    sat.src = ASSETS.ui_bag5; sat.animate([{ opacity: 0, transform: `translate(${c2x}px,${c2y}px) scale(1.2)` }, { opacity: 1, transform: at2, offset: .25 }, { opacity: 1, transform: at2, offset: .55 }, { opacity: 1, transform: home }], { duration: 400, easing: 'ease-in-out', fill: 'forwards' });
-    [[120, 4], [150, 3], [175, 2], [195, 1], [215, 0]].forEach(([ms, f]) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
-    setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; pan.innerHTML = ''; ui(); }, 400);
-  }
-  window._closeBag = closeBag;
-}
 // ---------- cream-and-timber menus (art/ui_kit/menu_kit.png): one frame, popped out of the button that opened it ----------
 let KM = null;
 const kmOpen = () => $('km').classList.contains('show');
@@ -1289,12 +1187,12 @@ function kPic(draw, w, h, scale) { const c = document.createElement('canvas'); c
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return ''; const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
   return `<img class="who" src="${(() => { const o = document.createElement('canvas'); o.width = cw; o.height = ch; o.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch); return o.toDataURL(); })()}" style="width:calc(${cw * scale}*var(--u));height:calc(${ch * scale}*var(--u))">`; }
-function heroPic() {   // the farmer facing you, wearing what you wear
+function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
   const sc = scene; if (!sc || !sc.textures.exists('farmer')) return '';
   const fr = +sc.anims.get('f_idle_down').frames[0].textureFrame, a = (GEAR.farmer || [])[fr];
   const fd = (g, k, f, x, y) => { if (!sc.textures.exists(k)) return; const F = sc.textures.getFrame(k, f); if (!F) return; g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
   return kPic(g => { fd(g, 'farmer', fr, 8, 8); if (S.equip.feet) fd(g, `ar_${S.equip.feet}_farmer`, fr, 8, 8); if (S.equip.body) fd(g, `ar_${S.equip.body}_farmer`, fr, 8, 8);
-    if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, 3);
+    if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, scl);
 }
 function monPic(sp, maxH) {   // the Fablemon's front-facing walk frame
   const sc = scene, k = 'mon_' + sp; if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
@@ -1302,85 +1200,9 @@ function monPic(sp, maxH) {   // the Fablemon's front-facing walk frame
   return html.replace(/calc\((\d+)\*var\(--u\)\)/g, (_, n) => `calc(${n * s}*var(--u))`);
 }
 // ---- You: gear around your portrait, level and stats ----
-function heroMenu() {
-  let pick = null;
-  const H = S.hero, GL = { head: 'g_head', body: 'g_body', feet: 'g_feet', hand: 'g_hand', charm: 'g_charm' };
-  const eqs = sl => { const id = S.equip[sl]; return `<div class="ks" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : 'ui_eq_' + sl)}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; };
-  const hw = () => { const h = held(); return h && ITEMS[h.id].weapon ? h.id : null; };
-  const weap = () => { const id = hw(); return `<div class="ks" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'ui_slot_sel' : id ? 'ui_slot' : 'ui_eq_weapon')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; };
-  const stat = k => `<div class="st"><img src="${ASSETS['sk_' + HSK[k]]}"><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="kp" data-k="pt" data-st="${k}" title="Add a point"></button>` : ''}</div>`;
-  const info = () => {
-    if (!pick) return `<small>${H.pts ? `<span class="pts">${H.pts} point${H.pts > 1 ? 's' : ''} to spend.</span> ` : ''}Tap a slot to see what's there and change it. Strength: more damage. Vitality: more health. Defence: less damage taken. Agility: attack and dodge more often.</small>`;
-    if (pick === 'weapon') { const id = hw(); return `<small>${id ? `<b>${itemName(id)}</b>: attack ${WEAPONS[id].atk}. ${WEAPONS[id].desc || ''}` : 'Nothing in your hand.'} Hold a weapon on your hotbar to fight with it. Make them with Crafting.</small>`; }
-    const id = S.equip[pick], cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === pick).map(s => s.id))];
-    return `<div class="row2">${id ? `<small style="flex:1"><b>${itemName(id)}</b>: defence +${ARMOUR[id].def}. ${ARMOUR[id].desc || ''}</small><button class="kb" data-k="off">Take off</button>` : `<small style="flex:1">Nothing on. ${cand.length ? 'Tap something from your backpack to wear it:' : 'You have nothing for this slot yet. Make some with Crafting.'}</small>`}
-      ${cand.map(c => kSlot(c, `data-k="on" data-id="${c}" title="${itemName(c)}"`)).join('')}</div>`; };
-  kitMenu({ btn: 'bHero', icon: 'ui_top_hero', title: () => 'You',
-    size: tall => tall ? [176, 300] : [300, 178],
-    render: tall => {
-      const pic = `<div class="kin pic" style="width:calc(66*var(--u));height:calc(${tall ? 78 : 90}*var(--u))"><div class="gr"></div>${heroPic()}</div>`;
-      const left = `<div style="display:flex;gap:calc(3*var(--u));align-items:center;justify-content:center"><div style="display:grid;gap:calc(2*var(--u))">${['head', 'body', 'feet'].map(eqs).join('')}</div>${pic}<div style="display:grid;gap:calc(2*var(--u))">${eqs('hand')}${eqs('charm')}${weap()}</div></div>`;
-      const right = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));flex:1;min-width:calc(${tall ? 150 : 140}*var(--u))">
-        <div class="row2" style="justify-content:space-between"><b>Level ${H.lv}</b><small>Defence ${heroDef()}</small></div>
-        ${kBar('xp', H.xp, heroNext(), `${H.xp} / ${heroNext()} XP`)}${kBar('hp', S.hero.hp, heroMax(), `Health ${S.hero.hp} / ${heroMax()}`)}
-        <div class="kin">${Object.keys(HERO_STATS).map(stat).join('')}</div></div>`;
-      return `<div style="display:flex;gap:calc(5*var(--u));${tall ? 'flex-direction:column;align-items:stretch' : 'align-items:flex-start'}">${left}${right}</div><div class="kin dk" style="min-height:calc(24*var(--u))">${info()}</div>`; },
-    click: (el) => { const k = el.dataset.k;
-      if (k === 'eq') pick = pick === el.dataset.sl ? null : el.dataset.sl;
-      if (k === 'pt') { const s = el.dataset.st; if (!H.pts) return; H.pts--; H.st[s] = (H.st[s] || 0) + 1; if (s === 'vit') H.hp += 8; save(); ui(); }
-      if (k === 'off') { const id = S.equip[pick]; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[pick] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); }
-      if (k === 'on') { const id = el.dataset.id, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(id)); save(); ui(); }
-      KM.draw(); } });
-}
 // ---- Fablemon: portrait on its stone, level, stats with what the next point would make them, and its farm job ----
-function monMenu() {
-  const SP = () => SPECIES[monSp()];
-  const stat = k => { const pts = S.mon.pts || 0, v = monStat(k); return `<div class="st"><img src="${ASSETS['sk_' + MSK[k]]}"><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="kp" data-k="pt" data-ms="${k}" title="Add a point"></button>` : ''}</div>`; };
-  kitMenu({ btn: 'bMon', icon: 'ui_top_mon', title: () => S.mon.name,
-    size: tall => tall ? [176, 300] : [292, 172],
-    render: tall => { const sp = monSp(), P = SP(), R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
-      const pic = `<div class="kin pic" style="width:calc(${tall ? 156 : 104}*var(--u));height:calc(${tall ? 80 : 76}*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, tall ? 56 : 52)}</div></div>`;
-      const jobTxt = `<small>${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} area. ${j ? "It's working, so it won't fight." : 'Choose "Work here" and pick the patch it looks after.'}</small>`;
-      const left = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));align-items:center;${tall ? '' : 'width:calc(100*var(--u))'}">${pic}<small style="text-align:center"><b>${P.name}</b> · ${P.type} · <img src="${ASSETS['sk_' + P.role]}" style="width:calc(8*var(--u));height:calc(8*var(--u));vertical-align:middle"> ${R.name}${bond ? ' · ' + '♥'.repeat(bond) : ''}</small>${tall ? '' : jobTxt}</div>`;
-      const right = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));flex:1;min-width:calc(150*var(--u))">
-        <div class="row2" style="justify-content:space-between"><b>Level ${S.mon.lv}</b>${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : `<small>Attack: ${P.move}</small>`}</div>
-        ${kBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${kBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}
-        <div class="kin">${Object.keys(MON_STATS).map(stat).join('')}</div>
-        <div class="kin dk"><div class="row2"><b style="flex:1">Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}${tall ? '' : `${j ? '<button class="kb" data-k="area">Move area</button>' : ''}<button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button>`}</div>${tall ? jobTxt : ''}</div>
-        ${tall ? `<div class="row2" style="justify-content:flex-end">${j ? '<button class="kb" data-k="area">Move area</button>' : ''}<button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div>` : ''}</div>`;
-      return `<div style="display:flex;gap:calc(5*var(--u));${tall ? 'flex-direction:column;align-items:center' : 'align-items:flex-start'}">${left}${right}</div>`; },
-    click: el => { const k = el.dataset.k;
-      if (k === 'pt') { const s = el.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[s] = (S.mon.st[s] || 0) + 1; if (s === 'vit') S.mon.hp += 6; save(); ui(); }
-      if (k === 'job') { if (S.mon.job) { S.mon.job = null; toast(S.mon.name + ' is following you again'); save(); return KM.close(); } KM.close(); return setTimeout(chooseWorkArea, 220); }
-      if (k === 'area') { KM.close(); return setTimeout(chooseWorkArea, 220); }
-      KM.draw(); } });
-}
 // ---- Crafting: categories, what you can make in that category, and the details of the one you picked ----
 let craftTab = 0, craftPick = -1;
-function openCraft() {
-  const can = r => Object.entries(r.need).every(([id, n]) => (S.bag[id] || 0) >= n);
-  const list = () => RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[craftTab][1].includes(r.out));
-  kitMenu({ btn: 'bCraft', icon: 'ui_top_craft', title: () => 'Crafting',
-    size: tall => tall ? [172, 318] : [318, 178],
-    render: tall => { const L = list(); if (!L.some(([, i]) => i === craftPick)) craftPick = L.length ? L[0][1] : -1;
-      const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<div class="ks" data-k="cat" data-i="${i}" title="${nm}" style="--s:${cssUrl(i === craftTab ? 'ui_slot_sel' : 'ui_slot')}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}</div>`; }).join('');
-      const grid = L.map(([r, i]) => `<div class="ks${can(r) ? '' : ' no'}" data-k="r" data-i="${i}" title="${itemName(r.out)}" style="--s:${cssUrl(i === craftPick ? 'ui_slot_sel' : rarity(r.out) ? 'ui_slot_' + rarity(r.out) : 'ui_slot')}"><img src="${ASSETS[itemIcon(r.out)]}">${r.n > 1 ? `<b>${r.n}</b>` : ''}</div>`).join('');
-      const r = RECIPES[craftPick], it = r && ITEMS[r.out];
-      const det = r ? `<div class="row2" style="flex-wrap:nowrap"><div class="big"><img src="${ASSETS[itemIcon(r.out)]}"></div><div><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><br><small>${it.desc || ''}</small></div></div>
-        <div class="kin">${Object.entries(r.need).map(([id, n]) => { const have = S.bag[id] || 0; return `<div class="need"><img src="${ASSETS[itemIcon(id)]}"><span style="flex:1">${itemName(id)}</span><span class="${have >= n ? 'ok' : 'lack'}">${Math.min(have, 999)}/${n}</span></div>`; }).join('')}</div>
-        <button class="kb ${can(r) ? 'go' : 'off'}" data-k="make" style="align-self:stretch">${can(r) ? 'Craft' : 'Not enough materials'}</button>` : '<small>Nothing to make here yet.</small>';
-      const catBox = `<div class="kin scr" style="${tall ? 'max-width:100%;overflow-x:auto;overflow-y:hidden' : `height:calc(138*var(--u))`}"><div class="kg" style="--c:${tall ? CRAFT_TABS.length : 2};${tall ? '' : ''}">${cats}</div></div>`;
-      const gridBox = `<div class="kin scr" style="height:calc(${tall ? 92 : 138}*var(--u))"><div class="kg" style="--c:${tall ? 7 : 5}">${grid}</div></div>`;
-      const detBox = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));${tall ? '' : 'width:calc(118*var(--u))'}">${det}</div>`;
-      return `<div class="row2" style="margin:0;justify-content:space-between"><b>${CRAFT_TABS[craftTab][0]}</b><small>Made things go in your backpack.</small></div>
-        <div style="display:flex;gap:calc(3*var(--u));${tall ? 'flex-direction:column' : 'align-items:flex-start'}">${catBox}${gridBox}${detBox}</div>`; },
-    click: el => { const k = el.dataset.k;
-      if (k === 'cat') { craftTab = +el.dataset.i; craftPick = -1; }
-      if (k === 'r') craftPick = +el.dataset.i;
-      if (k === 'make') { const r = RECIPES[craftPick]; if (!r) return; if (!can(r)) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
-        for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); questEv('craft', r.out); }
-      const sc = $('kpan').querySelectorAll('.scr'), keep = [...sc].map(s => [s.scrollLeft, s.scrollTop]); KM.draw(); $('kpan').querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); } });
-}
 // ---------- the valley map: drawn from the world itself, 3 pixels a tile, in the backpack frame; drag to look around ----------
 let mapZoom = 2;
 function drawValley() {
@@ -1422,33 +1244,6 @@ function drawValley() {
   for (let y = TOWN.y0 * P; y < TOWN.y1 * P; y += 6) { g.fillRect(TOWN.x0 * P, y, 1, 3); g.fillRect(TOWN.x1 * P, y, 1, 3); }
   return c.toDataURL();
 }
-function openMap() {
-  if (modalOpen() || bagOpen()) return;
-  const P = 3, inside = scene && scene.scene.key !== 'farm', me = inside ? [DOOR.x, DOOR.y + 1] : [scene.p.tx, scene.p.ty];
-  const mon = !inside && scene.mon ? [Math.floor(scene.mon.x / T), Math.floor(scene.mon.y / T)] : null;
-  const img = drawValley();
-  const PLACES = [['Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y - 1.5, 'mbig'], ['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'mbig'],
-    ['Trader and Hollis', STAND.x + 1.5, STAND.y + 3.5], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'mwild'])];
-  const pin = ([x, y], cls) => `<i class="mpin ${cls}" style="left:${(x + .5) * P}px;top:${(y + .5) * P}px"></i>`;
-  kitMenu({ btn: 'bMap', icon: 'ui_top_map', title: () => 'The valley',
-    size: tall => tall ? [176, 300] : [330, 176],
-    render: tall => `<div class="kin"><div class="mapv scr" style="width:calc(${tall ? 148 : 300}*var(--u));height:calc(${tall ? 236 : 128}*var(--u))">
-        <div class="mapz" style="width:${W * P * mapZoom}px;height:${H * P * mapZoom}px"><div class="mapin" style="transform:scale(${mapZoom})"><img src="${img}" style="width:${W * P}px;height:${H * P}px">${pin(me, 'me')}${mon ? pin(mon, 'mon') : ''}</div>
-        ${PLACES.map(([n, x, y, c]) => `<span class="mlab ${c || ''}" style="left:${x * P * mapZoom}px;top:${y * P * mapZoom}px">${n}</span>`).join('')}</div></div></div>
-      <div class="row2"><small style="flex:1">${inside ? "You're indoors: the marker shows the farmhouse door." : 'Drag to look around. The gold dashes mark where your town will grow.'}</small><button class="kb" data-k="z" data-z="-1">−</button><button class="kb" data-k="z" data-z="1">+</button><button class="kb go" data-k="me">Find me</button></div>`,
-    click: el => { const v = $('kpan').querySelector('.mapv');
-      if (el.dataset.k === 'z') { const old = mapZoom, cx = (v.scrollLeft + v.clientWidth / 2) / old, cy = (v.scrollTop + v.clientHeight / 2) / old;
-        mapZoom = Math.max(1, Math.min(4, mapZoom + +el.dataset.z)); if (mapZoom === old) return; KM.draw(); const v2 = $('kpan').querySelector('.mapv'); v2.scrollLeft = cx * mapZoom - v2.clientWidth / 2; v2.scrollTop = cy * mapZoom - v2.clientHeight / 2; KM.wireMap(); }
-      if (el.dataset.k === 'me') centre(); } });
-  const centre = () => { const v = $('kpan').querySelector('.mapv'); if (!v) return; v.scrollLeft = (me[0] + .5) * P * mapZoom - v.clientWidth / 2; v.scrollTop = (me[1] + .5) * P * mapZoom - v.clientHeight / 2; };
-  // drag to pan (mouse and touch)
-  KM.wireMap = () => { const v = $('kpan').querySelector('.mapv'); if (!v) return; let d = null;
-    v.onpointerdown = e => { d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); };
-    v.onpointermove = e => { if (!d) return; v.scrollLeft = d.l - (e.clientX - d.x); v.scrollTop = d.t - (e.clientY - d.y); };
-    v.onpointerup = v.onpointercancel = () => { d = null; }; };
-  const rd = KM.draw; KM.draw = () => { rd(); KM.wireMap(); }; KM.wireMap(); centre();
-  const rs = KM.rs; removeEventListener('resize', rs); KM.rs = () => { rs(); KM.wireMap(); centre(); }; addEventListener('resize', KM.rs);
-}
 // ---------- Hollis's lessons: a starting quest; he stays by you and walks you through each part of the game ----------
 const LESSONS = [
   { name: 'Clear the weeds', goals: [['clear_scythe', 3, 'Cut 3 weeds with the scythe']],
@@ -1457,12 +1252,12 @@ const LESSONS = [
     talk: [["Good. You'll want wood and stone for just about everything you build. The axe fells trees, stumps and bushes. The pickaxe breaks rocks. Each swing uses a bit of energy, so watch the bar on the right."]] },
   { name: 'Grow something', goals: [['dig', 1, 'Dig soil with the hoe'], ['plant', 1, 'Plant a seed in it'], ['water', 1, 'Water it with the can']],
     talk: [["Now the farm part. Dig a patch of grass with your hoe, hold your seeds and plant them in it, then water it with the can. Watered crops grow a day each night. You can fill the can at the pond or the well."]] },
-  { name: 'Make a weapon', goals: [['craft_weapon', 1, 'Craft a weapon (blueprint button, Weapons & armour)'], ['hold_weapon', 1, 'Hold it: pick it on your hotbar']], gift: { wood: 20 },
-    talk: [["The wild ones can turn nasty, so you'll want something to swing. Here's some wood. Tap the blueprint at the top to craft, and make yourself a wooden sword. Then pick it on your hotbar to hold it."]] },
+  { name: 'Make a weapon', goals: [['craft_weapon', 1, 'Craft a weapon (journal, Crafting ribbon)'], ['hold_weapon', 1, 'Hold it: pick it on your hotbar']], gift: { wood: 20 },
+    talk: [["The wild ones can turn nasty, so you'll want something to swing. Here's some wood. Open your journal, top right, and turn to the Crafting ribbon to make yourself a wooden sword. Then pick it on your hotbar to hold it."]] },
   { name: 'Your first fight', goals: [['beat', 1, 'Beat the wild Fablemon by the farm']], wild: true,
     talk: [["Hear that? Something's wandered down from the woods. Hold your weapon, face it and press USE to attack. Your partner will pitch in. Press DODGE to dive out of the way if it gets rough."]] },
-  { name: 'A job for your partner', goals: [['job', 1, 'Give your Fablemon a job: tap its picture at the top, then Work here']],
-    talk: [["Your Fablemon can help on the farm too. Open its page with its picture at the top, choose Work here, and pick the patch you want it to look after. It works every morning while it's there."]] },
+  { name: 'A job for your partner', goals: [['job', 1, 'Give your Fablemon a job: journal, Fablemon ribbon, Work here']],
+    talk: [["Your Fablemon can help on the farm too. Open your journal to its page, choose Work here, and pick the patch you want it to look after. It works every morning while it's there."]] },
   { name: 'Selling', goals: [['ship', 1, 'Put something in the shipping bin by your house']],
     talk: [["Last thing. Anything you can sell goes in the shipping bin by your door, and you're paid the next morning. Try it with something."]] },
 ];
@@ -1574,6 +1369,212 @@ Object.assign(Farm.prototype, {
     else this.tap = null;
     return [0, 0]; },
 });
+// ---------- the field journal: every menu in one book with ribbon bookmarks (the bag keeps its own satchel animation) ----------
+const JTABS = [['you', 'You'], ['mon', 'Fablemon'], ['craft', 'Crafting'], ['bag', 'Bag'], ['map', 'Map'], ['set', 'Settings']];
+const JPW = 150, JPH = 148;
+let J = null;
+const jrOpen = () => $('jr').classList.contains('show');
+const jSlot = (id, attrs = '', bg = '', n = 0) => `<div class="js" ${attrs} style="--s:${cssUrl(bg || (id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot'))}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">${n > 1 ? `<b>${n}</b>` : ''}` : ''}</div>`;
+const jBar = (cls, v, max, label) => `<div class="jbar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i><span>${label}</span></div>`;
+const jTog = (k, on, label) => `<button class="jtog${on ? ' on' : ''}" data-k="${k}"><span>${label}</span><i></i></button>`;
+function openJournal(tab = 'you', o = {}) {
+  if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
+  const jr = $('jr'), bk = $('jbook');
+  J = { tab, st: { you: {}, mon: {}, craft: { cat: craftTab || 0, pick: -1 }, bag: { pick: -1, f: 'all' }, map: {}, set: {} }, btn: o.fromBag ? 'bBag' : 'bJournal', fromBag: o.fromBag };
+  const lay = () => { const tall = innerWidth < innerHeight * 1.15, nw = tall ? JPW + 12 + 26 : JPW * 2 + 8 + 12 + 26, nh = tall ? 0 : JPH + 12 + 12;
+    let k = tall ? innerWidth * .97 / nw : Math.min(innerWidth * .97 / nw, innerHeight * .95 / nh); k = Math.max(1.5, Math.min(4, Math.floor(k * 4) / 4));
+    J.tall = tall; J.k = k; jr.style.setProperty('--k', k); bk.classList.toggle('tall', tall);
+    bk.style.setProperty('--ph', `calc(${tall ? Math.floor((innerHeight * .86) / k) - 12 : JPH}*var(--u))`); };
+  const page = (side, P, n) => `<div class="jp ${side}"><i class="fern ${side}"></i><div class="jh"><small>${side === 'l' ? 'BENEATH THE BLOOM' : 'FIELD JOURNAL'}</small><h3>${P.title}</h3><div class="jrule"></div></div><div class="jbody">${P.body}</div><div class="jn">${n}</div></div>`;
+  J.pages = () => { const P = JR[J.tab].render(), i = JTABS.findIndex(t => t[0] === J.tab);
+    return J.tall ? `<div class="jp one"><i class="fern l"></i><div class="jh"><small>BENEATH THE BLOOM</small><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jbody">${P.l.body}</div>
+      <div class="jh sub"><small>FIELD JOURNAL</small><h3>${P.r.title}</h3><div class="jrule"></div></div><div class="jbody">${P.r.body}</div><div class="jn">${i * 2 + 1}</div></div>`
+      : page('l', P.l, i * 2 + 1) + '<div class="jsp"></div>' + page('r', P.r, i * 2 + 2); };
+  J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + JTABS.map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}"><img src="${ASSETS['jk_ic_' + (t === 'set' ? 'gear' : t)]}"></button>`).join('');
+  J.draw = () => { const keep = [...bk.querySelectorAll('.scr')].map(s => [s.scrollLeft, s.scrollTop]);
+    bk.innerHTML = `<div class="jcov"></div><i class="jc tl"></i><i class="jc tr"></i><i class="jc bl"></i><i class="jc br"></i>${J.tall ? '' : '<i class="jstrap t"></i><i class="jstrap b"></i><i class="jcharm"></i>'}<div class="jpages">${J.pages()}</div><div class="jribs">${J.ribs()}</div>`;
+    bk.querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); bk.onpointerdown = bk.onpointermove = bk.onpointerup = null; if (JR[J.tab].after) JR[J.tab].after(); };
+  // turning to another ribbon: a page lifts and turns over (forwards to the right of the book, backwards to the left)
+  J.go = t => { if (t === 'close') return J.close(); if (t === J.tab || J.busy) return;
+    const order = JTABS.map(x => x[0]), fwd = order.indexOf(t) > order.indexOf(J.tab), pg = bk.querySelector('.jpages'), old = pg.innerHTML;
+    if (J.tab === 'bag') J.st.bag.pick = -1;
+    J.tab = t; if (t === 'craft') J.st.craft.cat = craftTab; J.draw(); const np = bk.querySelector('.jpages');
+    const tmp = document.createElement('div'); tmp.innerHTML = old; const oL = tmp.querySelector('.jp.l, .jp.one'), oR = tmp.querySelector('.jp.r'), nL = np.querySelector('.jp.l, .jp.one'), nR = np.querySelector('.jp.r');
+    const leaf = document.createElement('div'); leaf.className = 'leaf ' + (J.tall ? 'one' : fwd ? 'fw' : 'bw');
+    if (J.tall) { leaf.innerHTML = `<div class="f">${oL.outerHTML}</div><div class="b"><div class="jp one blank"></div></div>`; }
+    else if (fwd) { leaf.innerHTML = `<div class="f">${oR.outerHTML}</div><div class="b">${nL.outerHTML}</div>`; nL.replaceWith(oL); }
+    else { leaf.innerHTML = `<div class="f">${oL.outerHTML}</div><div class="b">${nR.outerHTML}</div>`; nR.replaceWith(oR); }
+    np.appendChild(leaf); J.busy = true;
+    setTimeout(() => { leaf.remove(); J.busy = false; J.draw(); }, 520); };
+  J.close = () => { if (J.closing) return; J.closing = true; removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
+    bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+    if (J.fromBag && J.tab === 'bag') satchelClose(); setTimeout(() => { jr.classList.remove('show'); bk.innerHTML = ''; J = null; ui(); }, 220); };
+  J.delta = () => { const b = $(J.btn).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
+  J.rs = () => { lay(); J.draw(); }; addEventListener('resize', J.rs);
+  jr.onclick = e => { if (!J || J.busy || J.closing) return; const r = e.target.closest('[data-tab]'); if (r) return J.go(r.dataset.tab); const el = e.target.closest('[data-k]'); if (el && el.dataset.k === 'i') return; if (el && JR[J.tab].click) { JR[J.tab].click(el, e); if (J && !J.noRedraw) J.draw(); if (J) J.noRedraw = false; } };
+  jr.onpointerdown = e => { if (J && !J.busy && e.target === jr) J.close(); };
+  lay(); J.draw(); jr.classList.add('show'); requestAnimationFrame(() => jr.classList.add('dim')); const d = J.delta();
+  bk.animate(o.fromBag ? [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }] : [{ transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }],
+    { duration: 300, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'forwards' });
+  window._closeJ = () => J && J.close();
+}
+// ---- the pages ----
+const JR = {};
+JR.you = {
+  render() { const H = S.hero, st = J.st.you, pick = st.pick;
+    const GL = { head: 'eq_head', body: 'eq_body', feet: 'eq_feet', hand: 'eq_hand', charm: 'eq_charm' };
+    const eqs = sl => { const id = S.equip[sl]; return `<div class="js" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'jk_slot_sel' : id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<span class="gl">${{ head: 'Head', body: 'Body', feet: 'Feet', hand: 'Shield', charm: 'Charm' }[sl]}</span>`}</div>`; };
+    const hw = (() => { const h = held(); return h && ITEMS[h.id].weapon ? h.id : null; })();
+    const weap = `<div class="js" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'jk_slot_sel' : 'jk_slot')}">${hw ? `<img src="${ASSETS[ITEMS[hw].icon]}">` : '<span class="gl">Hand</span>'}</div>`;
+    const stat = k => `<div class="jst"><img src="${ASSETS['sk_' + HSK[k]]}"><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="jplus" data-k="pt" data-st="${k}" title="Add a point">+</button>` : ''}</div>`;
+    let info;
+    if (!pick) info = `<small>Tap a slot to see what's there and change it.</small>`;
+    else if (pick === 'weapon') info = `<small>${hw ? `<b>${itemName(hw)}</b>: attack ${WEAPONS[hw].atk}. ${WEAPONS[hw].desc || ''}` : 'Nothing in your hand.'} Pick a weapon on your hotbar to hold it.</small>`;
+    else { const id = S.equip[pick], cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === pick).map(s => s.id))];
+      info = `${id ? `<div class="row2"><small style="flex:1"><b>${itemName(id)}</b>: defence +${ARMOUR[id].def}. ${ARMOUR[id].desc || ''}</small><button class="jbtn" data-k="off">Take off</button></div>` : `<small>Nothing on. ${cand.length ? 'Tap one to wear it:' : 'Make some with Crafting.'}</small>`}<div class="row2">${cand.map(c => jSlot(c, `data-k="on" data-id="${c}" title="${itemName(c)}"`)).join('')}</div>`; }
+    return { l: { title: 'Character', body: `<div class="jbox pic" style="height:calc(${J.tall ? 84 : 58}*var(--u))"><div class="gr"></div>${heroPic(J.tall ? 3 : 2)}</div>
+        <div class="row2 sb"><b>Level ${H.lv}</b><small>Defence ${heroDef()}</small></div>${jBar('xp', H.xp, heroNext(), `${H.xp} / ${heroNext()} XP`)}${jBar('hp', S.hero.hp, heroMax(), `Health ${S.hero.hp} / ${heroMax()}`)}
+        ${H.pts ? `<small class="pts">${H.pts} point${H.pts > 1 ? 's' : ''} to spend</small>` : ''}` },
+      r: { title: 'Equipment', body: `<div class="jgrid" style="--c:3">${['head', 'body', 'feet'].map(eqs).join('')}${eqs('hand')}${eqs('charm')}${weap}</div><div class="jbox txt">${info}</div><div class="jstats">${Object.keys(HERO_STATS).map(stat).join('')}</div>` } }; },
+  click(el) { const H = S.hero, st = J.st.you, k = el.dataset.k;
+    if (k === 'eq') st.pick = st.pick === el.dataset.sl ? null : el.dataset.sl;
+    if (k === 'pt') { const s = el.dataset.st; if (!H.pts) return; H.pts--; H.st[s] = (H.st[s] || 0) + 1; if (s === 'vit') H.hp += 8; save(); ui(); }
+    if (k === 'off') { const id = S.equip[st.pick]; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[st.pick] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); }
+    if (k === 'on') { const id = el.dataset.id, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(id)); save(); ui(); } },
+};
+JR.mon = {
+  render() { const sp = monSp(), P = SPECIES[sp], R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
+    const stat = k => { const v = monStat(k); return `<div class="jst"><img src="${ASSETS['sk_' + MSK[k]]}"><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="jplus" data-k="pt" data-ms="${k}" title="Add a point">+</button>` : ''}</div>`; };
+    return { l: { title: S.mon.name, body: `<div class="jbox pic" style="height:calc(60*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, 46)}</div></div>
+        <small class="ctr"><b>${P.name}</b> · ${P.type} · ${R.name}${bond ? ' · ' + '♥'.repeat(bond) : ''}</small>
+        <div class="row2 sb"><b>Level ${S.mon.lv}</b><small>${P.move}</small></div>${jBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${jBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}` },
+      r: { title: 'Growth', body: `${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : ''}<div class="jstats">${Object.keys(MON_STATS).map(stat).join('')}</div>
+        <div class="jbox txt"><div class="row2 sb"><b>Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}</div><small class="scr" style="max-height:calc(26*var(--u));display:block">${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} patch.${j ? " It's working, so it won't fight." : ''}</small>
+        <div class="row2 end">${j ? '<button class="jbtn" data-k="area">Move patch</button>' : ''}<button class="jbtn${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div></div>` } }; },
+  click(el) { const k = el.dataset.k;
+    if (k === 'pt') { const s = el.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[s] = (S.mon.st[s] || 0) + 1; if (s === 'vit') S.mon.hp += 6; save(); ui(); }
+    if (k === 'job' && S.mon.job) { S.mon.job = null; toast(S.mon.name + ' is following you again'); save(); J.noRedraw = true; return J.close(); }
+    if (k === 'job' || k === 'area') { J.noRedraw = true; J.close(); setTimeout(chooseWorkArea, 240); } },
+};
+JR.craft = {
+  render() { const st = J.st.craft, can = r => Object.entries(r.need).every(([id, n]) => (S.bag[id] || 0) >= n);
+    const L = RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[st.cat][1].includes(r.out)); if (!L.some(([, i]) => i === st.pick)) st.pick = L.length ? L[0][1] : -1;
+    const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<div class="js sm" data-k="cat" data-i="${i}" title="${nm}" style="--s:${cssUrl(i === st.cat ? 'jk_slot_sel' : 'jk_slot')}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}</div>`; }).join('');
+    const rows = L.map(([r, i]) => `<div class="jrow${i === st.pick ? ' on' : ''}${can(r) ? '' : ' no'}" data-k="r" data-i="${i}">${jSlot(r.out, '', '', r.n)}<span>${itemName(r.out)}<small>${Object.entries(r.need).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span></div>`).join('');
+    const r = RECIPES[st.pick], it = r && ITEMS[r.out];
+    const det = r ? `<div class="row2 nw"><div class="jbig"><img src="${ASSETS[itemIcon(r.out)]}"></div><div><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><br><small>${it.desc || ''}</small></div></div>
+      <div class="jneed">${Object.entries(r.need).map(([id, n]) => { const have = S.bag[id] || 0; return `<div class="need">${jSlot(id)}<span>${itemName(id)}</span><b class="${have >= n ? 'ok' : 'lack'}">${Math.min(have, 999)}/${n}</b></div>`; }).join('')}</div>
+      <button class="jbtn wide ${can(r) ? 'go' : 'off'}" data-k="make">${can(r) ? 'Craft' : 'Not enough materials'}</button>` : '<small>Nothing to make here yet.</small>';
+    return { l: { title: 'Crafting', body: `<div class="scr jcats"><div class="jgrid" style="--c:${CRAFT_TABS.length}">${cats}</div></div><b class="cat">${CRAFT_TABS[st.cat][0]}</b><div class="scr jlist" style="height:calc(${J.tall ? 100 : 84}*var(--u))">${rows}</div>` },
+      r: { title: 'Recipe', body: det } }; },
+  click(el) { const st = J.st.craft, k = el.dataset.k;
+    if (k === 'cat') { st.cat = craftTab = +el.dataset.i; st.pick = -1; }
+    if (k === 'r') st.pick = +el.dataset.i;
+    if (k === 'make') { const r = RECIPES[st.pick], can = Object.entries(r.need).every(([id, n]) => (S.bag[id] || 0) >= n); if (!can) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
+      for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); questEv('craft', r.out); } },
+};
+JR.bag = {
+  render() { const st = J.st.bag, show = i => st.f === 'all' || (S.inv[i] && itemTab(S.inv[i].id) === st.f);
+    const bg = (i, s) => i === st.pick ? 'jk_slot_sel' : i === S.sel ? 'jk_slot_hot' : s && rarity(s.id) ? 'jk_slot_' + rarity(s.id) : 'jk_slot';
+    let cells = ''; for (let i = 0; i < INV; i++) { if (!show(i)) continue; const s = S.inv[i]; cells += jSlot(s && s.id, `data-k="i" data-i="${i}"`, bg(i, s), s ? s.n : 0); if (st.f === 'all' && i === HOT - 1) cells += '<div class="hr"></div>'; }
+    if (!cells) cells = '<small style="grid-column:1/-1">Nothing here yet.</small>';
+    const s = st.pick >= 0 ? S.inv[st.pick] : null, it = s && ITEMS[s.id];
+    const det = it ? `<div class="row2 nw"><div class="jbig"><img src="${ASSETS[it.icon]}"></div><div><b>${it.name}${s.n > 1 ? ' ×' + s.n : ''}</b><br><small>${it.desc || ''}${it.sell ? ` Sells for ${it.sell}g.` : ''}</small></div></div>
+        <div class="row2">${it.eat ? '<button class="jbtn go" data-k="eat">Eat</button>' : ''}${it.armour ? '<button class="jbtn go" data-k="wear">Wear</button>' : ''}<button class="jbtn" data-k="trash">Throw away</button></div>`
+      : `<small>Tap an item to see it. Tap another slot to move it there, or drag it. The top two rows are your hotbar.</small>`;
+    return { l: { title: 'Backpack', body: `<div class="row2 jfl">${BAG_TABS.map(([t, nm, ic]) => `<button class="jf${t === st.f ? ' on' : ''}" data-k="f" data-f="${t}" title="${nm}"><img src="${ASSETS[ic]}"></button>`).join('')}</div><div class="scr" style="height:calc(${J.tall ? 120 : 114}*var(--u))"><div class="jgrid bag" style="--c:6">${cells}</div></div>` },
+      r: { title: 'Item details', body: `<div class="jbox txt" style="min-height:calc(62*var(--u))">${det}</div><div class="row2 sb"><span class="gold"><img src="${ASSETS.ui_pouch}"><b>${S.gold.toLocaleString()}g</b></span><button class="jbtn" data-k="sort">Sort</button><div class="jbin" data-k="bin" title="Drop things here to throw them away"></div></div>` } }; },
+  click(el) { const st = J.st.bag, k = el.dataset.k;
+    if (k === 'f') { st.f = el.dataset.f; st.pick = -1; }
+    if (k === 'eat') { eatHeld(st.pick); if (!S.inv[st.pick]) st.pick = -1; }
+    if (k === 'wear') { const s = S.inv[st.pick], sl = ITEMS[s.id].armour, old = S.equip[sl]; S.inv[st.pick] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(s.id)); st.pick = -1; save(); }
+    if (k === 'trash') { bagTrash(st.pick); st.pick = -1; }
+    if (k === 'sort') { bagSort(); st.pick = -1; }
+    ui(); },
+  after() { // tap to pick and move, or drag (to another slot or the bin)
+    const bk = $('jbook'), st = J.st.bag; let drag = null;
+    bk.onpointerdown = e => { const el = e.target.closest('[data-k="i"]'); if (!el || J.busy) return; e.preventDefault(); drag = { i: +el.dataset.i, x: e.clientX, y: e.clientY, moved: false, has: !!S.inv[+el.dataset.i] }; };
+    bk.onpointermove = e => { if (!drag || !drag.has) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; const g = document.createElement('img'); g.src = ASSETS[ITEMS[S.inv[drag.i].id].icon]; g.className = 'dragghost'; g.style.zIndex = 40; document.body.appendChild(g); drag.g = g; }
+      if (drag.g) { drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; const t = document.elementFromPoint(e.clientX, e.clientY), b = bk.querySelector('.jbin'); if (b) b.classList.toggle('hot', !!(t && t.closest('.jbin'))); } };
+    bk.onpointerup = e => { if (!drag) return; const d = drag; drag = null; if (d.g) d.g.remove();
+      if (!d.moved) { if (st.pick < 0 || !S.inv[st.pick]) st.pick = d.has ? d.i : -1; else if (st.pick === d.i) st.pick = -1; else { bagMove(st.pick, d.i); st.pick = -1; } return J.draw(); }
+      const t = document.elementFromPoint(e.clientX, e.clientY), el = t && t.closest('[data-k="i"],.jbin');
+      if (el && el.classList.contains('jbin')) bagTrash(d.i); else if (el) bagMove(d.i, +el.dataset.i); st.pick = -1; ui(); J.draw(); };
+  },
+};
+function bagMove(a, b) { if (a === b) return; const A = S.inv[a], B = S.inv[b];
+  if (A && B && A.id === B.id) { const k = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k; A.n -= k; if (!A.n) S.inv[a] = null; } else { S.inv[a] = B; S.inv[b] = A; } save(); ui(); }
+function bagTrash(i) { const s = S.inv[i]; if (!s) return; if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); ui(); }
+function bagSort() { const sl = S.inv; for (let i = 0; i < INV; i++) { const a = sl[i]; if (!a) continue; for (let j = i + 1; j < INV && a.n < ITEMS[a.id].stack; j++) { const b = sl[j]; if (b && b.id === a.id) { const k = Math.min(ITEMS[a.id].stack - a.n, b.n); a.n += k; b.n -= k; if (!b.n) sl[j] = null; } } }
+  const cat = id => { const t = ITEMS[id]; return t.tool ? 0 : t.seed ? 1 : CROPS[id] ? 2 : t.place ? 4 : 3; };
+  const rest = sl.slice(HOT).filter(Boolean).sort((a, b) => cat(a.id) - cat(b.id) || itemName(a.id).localeCompare(itemName(b.id))); for (let i = HOT; i < INV; i++) sl[i] = rest[i - HOT] || null; save(); ui(); }
+JR.map = {
+  render() { const P = 3, z = mapZoom, img = J.st.map.img || (J.st.map.img = drawValley()), inside = scene && scene.scene.key !== 'farm';
+    const me = inside ? [DOOR.x, DOOR.y + 1] : [scene.p.tx, scene.p.ty], mon = !inside && scene.mon && S.named ? [Math.floor(scene.mon.x / T), Math.floor(scene.mon.y / T)] : null; J.st.map.me = me;
+    const pin = ([x, y], cls) => `<i class="mpin ${cls}" style="left:${(x + .5) * P}px;top:${(y + .5) * P}px"></i>`;
+    const PL = mapPlaces(); J.st.map.places = PL;
+    return { l: { title: 'The valley', body: `<div class="mapv scr" style="height:calc(${J.tall ? 150 : 90}*var(--u))"><div class="mapz" style="width:${W * P * z}px;height:${H * P * z}px"><div class="mapin" style="transform:scale(${z})"><img src="${img}" style="width:${W * P}px;height:${H * P}px">${pin(me, 'me')}${mon ? pin(mon, 'mon') : ''}</div>
+        ${PL.map(([n, x, y, c]) => `<span class="mlab ${c || ''}" style="left:${x * P * z}px;top:${y * P * z}px">${n}</span>`).join('')}</div></div>
+        <div class="row2 end"><button class="jbtn" data-k="z" data-z="-1">−</button><button class="jbtn" data-k="z" data-z="1">+</button><button class="jbtn go" data-k="me">Find me</button></div>` },
+      r: { title: 'Places', body: `<div class="jlist scr" style="height:calc(${J.tall ? 120 : 104}*var(--u))">${PL.map(([n, x, y], i) => `<div class="jrow" data-k="go" data-i="${i}"><i class="dia"></i><span>${n}</span></div>`).join('')}</div><small>${inside ? "You're indoors: the red dot is the farmhouse door." : 'The red dot is you, the blue one your partner. Gold dashes mark the town ground.'}</small>` } }; },
+  click(el) { const k = el.dataset.k, v = $('jbook').querySelector('.mapv');
+    if (k === 'z') { const old = mapZoom, cx = (v.scrollLeft + v.clientWidth / 2) / old, cy = (v.scrollTop + v.clientHeight / 2) / old; mapZoom = Math.max(1, Math.min(4, mapZoom + +el.dataset.z)); J.draw(); const v2 = $('jbook').querySelector('.mapv'); v2.scrollLeft = cx * mapZoom - v2.clientWidth / 2; v2.scrollTop = cy * mapZoom - v2.clientHeight / 2; J.noRedraw = true; }
+    if (k === 'me') { mapCentre(J.st.map.me); J.noRedraw = true; }
+    if (k === 'go') { const p = J.st.map.places[+el.dataset.i]; mapCentre([p[1], p[2]]); J.noRedraw = true; } },
+  after() { const v = $('jbook').querySelector('.mapv'); if (!v) return; let d = null;
+    v.onpointerdown = e => { d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); };
+    v.onpointermove = e => { if (d) { v.scrollLeft = d.l - (e.clientX - d.x); v.scrollTop = d.t - (e.clientY - d.y); } }; v.onpointerup = v.onpointercancel = () => { d = null; };
+    if (!J.st.map.centred && !J.busy) { J.st.map.centred = true; mapCentre(J.st.map.me); } },
+};
+function mapCentre([x, y]) { const v = $('jbook') && $('jbook').querySelector('.mapv'); if (!v) return; v.scrollLeft = (x + .5) * 3 * mapZoom - v.clientWidth / 2; v.scrollTop = (y + .5) * 3 * mapZoom - v.clientHeight / 2; }
+const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y - 1.5, 'mbig'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'mbig'],
+  ['Trader and Hollis', STAND.x + 1.5, STAND.y + 3.5], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'mwild'])];
+JR.set = {
+  render() { const m = opts.controls;
+    return { l: { title: 'Settings', body: `<div class="jbox txt"><b>Your game</b><small>The game saves as you play and each night.</small><div class="row2"><button class="jbtn go" data-k="save">Save now</button><button class="jbtn" data-k="backup">Back up</button><button class="jbtn" data-k="restore">Restore</button></div></div>
+        ${jTog('free', S.freeMats, 'Unlimited materials (testing)')}<div class="row2"><button class="jbtn" data-k="help">How to play</button><button class="jbtn" data-k="wipe">Start over</button></div>
+        <small>Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small>` },
+      r: { title: 'Controls', body: `<div class="seg">${[['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']].map(([v, l]) => `<button class="jbtn${m === v ? ' go' : ''}" data-k="ctl" data-v="${v}">${l}</button>`).join('')}</div>
+        <small>${m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you hold on them. Hold to keep swinging.' : m === 'dpad' ? 'Walk with the arrow buttons (press between two for diagonals) and press USE.' : 'Walk with the joystick and press USE.'}</small>
+        ${jTog('auto', opts.autoTool, 'Auto-switch to the right tool')}<button class="jbtn wide" data-k="hud">Move and resize the controls</button>
+        <small>Keyboard: WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small>` } }; },
+  click(el) { const k = el.dataset.k;
+    if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); }
+    if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
+    if (k === 'free') { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fibre and money' : 'Back to normal'); }
+    if (k === 'save') { save(); toast('Saved'); }
+    const later = f => { J.noRedraw = true; J.close(); setTimeout(f, 240); };
+    if (k === 'hud') return later(() => hudEdit(true)); if (k === 'backup') return later(backupSave); if (k === 'restore') return later(restoreSave); if (k === 'help') return later(info);
+    if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to wipe'; J.noRedraw = true; return; } localStorage.removeItem(SAVE); location.reload(); } },
+};
+// the old menu calls all open the journal now
+function heroMenu() { openJournal('you'); }
+function monMenu() { openJournal('mon'); }
+function openCraft() { openJournal('craft'); }
+function openMap() { openJournal('map'); }
+function openSettings() { openJournal('set'); }
+// the bag: the satchel flies out of its button and opens, then the journal opens on the Bag pages
+function openBag() {
+  if (jrOpen()) return J.go('bag'); if (modalOpen()) return;
+  const inv = $('inv'), sat = $('satch'), k = Math.max(1.5, Math.min(3, Math.floor(Math.min(innerWidth, innerHeight) / 150 * 2) / 2)); inv.style.setProperty('--k', k); inv.classList.add('show');
+  const btn = $('bBag').getBoundingClientRect(), half = 30 * k, cx = innerWidth / 2 - half, cy = innerHeight / 2 - half;
+  const from = `translate(${btn.left + btn.width / 2 - half}px,${btn.top + btn.height / 2 - half}px) scale(${btn.width / (60 * k)})`, mid = `translate(${cx}px,${cy}px) scale(1.12)`, at = `translate(${cx}px,${cy}px) scale(1)`;
+  sat.src = ASSETS.ui_bag0; sat.style.opacity = 1; $('bBag').style.visibility = 'hidden';
+  sat.animate([{ transform: from }, { transform: mid, offset: .7 }, { transform: at }], { duration: 300, easing: 'cubic-bezier(.25,.8,.35,1)', fill: 'forwards' });
+  [0, 110, 175, 220, 255, 285].forEach((ms, f) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
+  setTimeout(() => { openJournal('bag', { fromBag: true }); sat.animate([{ opacity: 1, transform: at }, { opacity: 0, transform: `translate(${cx}px,${cy}px) scale(1.3)` }], { duration: 200, easing: 'ease-in', fill: 'forwards' }); }, 300);
+  setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; }, 520);
+}
+function satchelClose() {
+  const inv = $('inv'), sat = $('satch'), k = parseFloat(inv.style.getPropertyValue('--k')) || 2, h = 30 * k, cx = innerWidth / 2 - h, cy = innerHeight / 2 - h, b = $('bBag').getBoundingClientRect();
+  const at = `translate(${cx}px,${cy}px) scale(1)`, home = `translate(${b.left + b.width / 2 - h}px,${b.top + b.height / 2 - h}px) scale(${b.width / (60 * k)})`;
+  inv.classList.add('show'); $('bBag').style.visibility = 'hidden'; sat.src = ASSETS.ui_bag5;
+  sat.animate([{ opacity: 0, transform: `translate(${cx}px,${cy}px) scale(1.2)` }, { opacity: 1, transform: at, offset: .3 }, { opacity: 1, transform: at, offset: .55 }, { opacity: 1, transform: home }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+  [[140, 4], [170, 3], [195, 2], [215, 1], [235, 0]].forEach(([ms, f]) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
+  setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; }, 420);
+}
+addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } });
 function nameMon(done) {
   const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
     return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;width:auto;height:auto;max-height:64px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
@@ -1597,10 +1598,10 @@ const GUIDE = {
      "You'll not manage out there on your own, though. Three little ones were left behind when their families went through the gate, and I've been minding them."],
   ],
   basics: [
-    ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page (the little green one at the top). Fablemon only work the farm, mind. The shops will need people."],
+    ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page in your journal, top right. Fablemon only work the farm, mind. The shops will need people."],
     ["The farm keeps you going. Dig soil with the hoe, plant seeds, water them, and they grow overnight. Put anything you want to sell in the bin by your house and you're paid in the morning. The trader down the road sells seeds and animals."],
-    ["Clear the land for wood, stone and fibre, and make what you need with the blueprint button: tools, fences, machines, weapons and armour.",
-     "Fight with whatever's in your hand. You and your Fablemon both get stronger as you level up: spend your points on your page and theirs, the buttons at the top. Everything you carry is in your satchel, and you can put armour on from there."],
+    ["Clear the land for wood, stone and fibre, and make what you need from the Crafting pages of your journal: tools, fences, machines, weapons and armour.",
+     "Fight with whatever's in your hand. You and your Fablemon both get stronger as you level up: spend your points in your journal. Everything you carry is in your satchel, and you can put armour on from there."],
     ["Get to bed before 2am, or you'll keel over wherever you're stood. Right. Come with me, there's something you need to see."],
   ],
   tree: [
@@ -1629,10 +1630,10 @@ function openRootgate() {
 function info() {
   modal(`<h2>How to play</h2>
     <p><b>Tools:</b> pick one on the bar (or keys 1–9, 0, - and =), face a tile and press USE. The hoe digs soil, the watering can waters it (refill at the pond or well), the axe chops trees, stumps and bushes for wood, the pickaxe breaks rocks for stone, and the scythe cuts weeds for fiber. Tap the satchel at the top to move things between your backpack and the 12-slot hotbar.</p>
-    <p><b>Making things:</b> the blueprint button crafts fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
+    <p><b>Making things:</b> the Crafting pages of your journal (top right) craft fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
     <p><b>Animals:</b> use the signs by the house to build a coop and a barn, and choose where they go. Buy hens, cows and hay at the trader's animal pen down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night. Rain waters everything for you.</p>
-    <p><b>${S.mon.name}:</b> tap its button at the top (next to yours), choose Work here and pick the patch it looks after; press USE facing it to call it back. Wild Fablemon roam the Mossy Glade (north-west), the Eastern Meadow (south-east) and the Stony Heights (north-east); the further out, the tougher.</p>
+    <p><b>${S.mon.name}:</b> open its page in your journal, choose Work here and pick the patch it looks after; press USE facing it to call it back. Wild Fablemon roam the Mossy Glade (north-west), the Eastern Meadow (south-east) and the Stony Heights (north-east); the further out, the tougher.</p>
     <p><b>The valley:</b> the open ground east of your farm is where your town will grow. The Rootgate, the great tree at the top of the valley, will one day open the way to other lands.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Close</button></div>`, () => {
@@ -1988,9 +1989,9 @@ Object.assign(Farm.prototype, {
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
     const xp = 10 + w.lv * 3, gold = w.lv * 5; S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
-    S.hero.xp += xp; while (S.hero.xp >= heroNext()) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `You reached level ${S.hero.lv}! +${PTS_PER_LV} stat points: tap your picture at the top`; }
+    S.hero.xp += xp; while (S.hero.xp >= heroNext()) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `You reached level ${S.hero.lv}! +${PTS_PER_LV} stat points: see your journal`; }
     const form0 = monSp(), hlv = S.hero.lv;
-    if (!S.mon.job && !S.mon.down) { S.mon.xp += xp; while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (tap its picture at the top)`; } }
+    if (!S.mon.job && !S.mon.down) { S.mon.xp += xp; while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (see your journal)`; } }
     if (S.hero.lv > hlv) this.fx(this.p.x, this.p.y - 16, 'level_up');
     toast(msg, 2400); ui(); save(); if (monSp() !== form0) this.time.delayedCall(900, () => this.evolve(form0));
   },
@@ -2241,7 +2242,7 @@ class House extends Farm {
       this.tweens.add({ targets: t, x: t.x + 1.5, duration: 50, yoyo: true, repeat: 5 }); this.tweens.add({ targets: t, alpha: 0, y: t.y - 8, delay: 1500, duration: 500, onComplete: () => t.destroy() }); this.cam.shake(160, .003); };
     this.time.delayedCall(2600, () => { knock(); toast('Someone is knocking at the door', 2200); });
     this.time.delayedCall(4200, () => { zt.remove(); zz.destroy(); this.sleeping = false; this.pspr.setVisible(true); this.p.dir = 'down';
-      toast("Answer the door: walk out at the bottom of the room. Check Settings (the gear, top right) first if you like.", 5200);
+      toast("Answer the door: walk out at the bottom of the room. Your journal (top right) has the settings if you want them first.", 5200);
       this.knockT = this.time.addEvent({ delay: 12000, loop: true, callback: () => { if (S.intro === 'wake' && !modalOpen()) knock(); } }); });
   }
   light() { this.night.setAlpha(S.time >= 20 * 60 ? .18 : 0); for (const g of this.glows || []) if (g.active) g.setAlpha(S.time >= 18 * 60 ? .35 : .15); }
