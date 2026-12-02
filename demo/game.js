@@ -2406,6 +2406,7 @@ addEventListener('resize', () => { if (!game) return; game.scale.resize(Math.rou
 // ---------- the title screen: the Beneath the Bloom book on the table; Start opens it to the menu ----------
 const TITLE = { L: { book: [60, 900], w: 960, h: 540, start: [428, 402, 105, 28], btn: [518, 132, 250, 42], gap: 68 }, P: { book: [40, 500], w: 540, h: 960, start: [197, 683, 146, 43], btn: [96, 478, 348, 50], gap: 69 } };
 function titleScreen() {
+  for (const k of Object.keys(ASSETS)) if (k.startsWith('ui_title')) { const im = new Image(); im.src = ASSETS[k]; if (im.decode) im.decode().catch(() => {}); }   // decoded up front so turning the phone swaps instantly
   document.body.classList.add('titling');
   const el = $('title'), box = $('tbox'), img = $('timg'); let open = false;
   const lay = () => { const t = innerWidth < innerHeight ? 'P' : 'L', D = TITLE[t], s = Math.min(Math.max(innerWidth / D.w, innerHeight / D.h), innerWidth / (D.book[1] - D.book[0]));
@@ -2430,3 +2431,7 @@ function titleScreen() {
 }
 { let skip = location.hash.includes('play'); try { if (sessionStorage.getItem('fmNoTitle')) { skip = true; sessionStorage.removeItem('fmNoTitle'); } } catch (e) {}
   if (skip) bootGame(); else titleScreen(); }
+// turning the phone: some phones report the new size a moment late, so lay everything out again a few times after a turn
+{ const again = () => [80, 250, 600].forEach(t => setTimeout(() => dispatchEvent(new Event('resize')), t));
+  addEventListener('orientationchange', again); if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', again);
+  let vw = innerWidth, vh = innerHeight; if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (innerWidth !== vw || innerHeight !== vh) { vw = innerWidth; vh = innerHeight; dispatchEvent(new Event('resize')); } }); }
