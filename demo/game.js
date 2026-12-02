@@ -1027,7 +1027,7 @@ const stick = { x: 0, y: 0, id: null };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; });
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
 
-  for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || k.startsWith('ui_') || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
+  for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const [b, k] of [['bJournal', 'journal']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
   $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
@@ -2336,9 +2336,37 @@ function openCalendar() {   // tap the clock: today and tomorrow (no seasons any
 }
 
 // ---------- boot ----------
-const game = new Phaser.Game({
+let game = null;
+function bootGame() { if (game) return; game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
   scene: [Farm, House],
-});
-addEventListener('resize', () => { game.scale.resize(Math.round(innerWidth * DPR()), Math.round(innerHeight * DPR())); game.scale.setZoom(1 / DPR()); if (window.scene && scene.cam) scene.applyZoom(); });
+}); }
+addEventListener('resize', () => { if (!game) return; game.scale.resize(Math.round(innerWidth * DPR()), Math.round(innerHeight * DPR())); game.scale.setZoom(1 / DPR()); if (window.scene && scene.cam) scene.applyZoom(); });
+// ---------- the title screen: the Beneath the Bloom book on the table; Start opens it to the menu ----------
+const TITLE = { L: { book: [60, 900], w: 960, h: 540, start: [428, 402, 105, 28], btn: [518, 132, 250, 42], gap: 68 }, P: { book: [40, 500], w: 540, h: 960, start: [197, 683, 146, 43], btn: [96, 478, 348, 50], gap: 69 } };
+function titleScreen() {
+  document.body.classList.add('titling');
+  const el = $('title'), box = $('tbox'), img = $('timg'); let open = false;
+  const lay = () => { const t = innerWidth < innerHeight ? 'P' : 'L', D = TITLE[t], s = Math.min(Math.max(innerWidth / D.w, innerHeight / D.h), innerWidth / (D.book[1] - D.book[0]));
+    box.style.width = D.w * s + 'px'; box.style.height = D.h * s + 'px'; box.dataset.t = t; box.style.setProperty('--s', s);
+    img.src = ASSETS[`ui_title_${t}_${open ? 'open' : 'still'}`];
+    const [x, y, w, h] = D.start, st = $('tstart'); Object.assign(st.style, { left: x * s + 'px', top: y * s + 'px', width: w * s + 'px', height: h * s + 'px', display: open ? 'none' : 'block' });
+    const [bx, by, bw, bh] = D.btn; [...$('tmenu').children].forEach((b, i) => Object.assign(b.style, { left: bx * s + 'px', top: (by + i * D.gap) * s + 'px', width: bw * s + 'px', height: bh * s + 'px', fontSize: Math.round(bh * s * .42) + 'px' })); };
+  const has = !!localStorage.getItem(SAVE);
+  $('tmenu').innerHTML = [['go', 'Continue', !has], ['load', 'Load game'], ['new', 'New game'], ['set', 'Settings']].map(([k, l, off], i) => `<button class="tb${i === 0 && !off ? ' on' : ''}${off ? ' off' : ''}" data-t="${k}" style="--d:${i * 70}ms"><i>‹</i>${l}<i>›</i></button>`).join('');
+  lay(); addEventListener('resize', lay);
+  const openBook = () => { if (open) return; open = true; $('tstart').style.display = 'none'; const t = box.dataset.t; img.src = ASSETS[`ui_title_${t}_anim`];
+    setTimeout(() => { img.src = ASSETS[`ui_title_${box.dataset.t}_open`]; el.classList.add('menu'); }, 1150); };
+  $('tstart').onclick = openBook; img.onclick = () => { if (!open) openBook(); };
+  $('tmenu').onclick = e => { const b = e.target.closest('[data-t]'); if (!b || b.classList.contains('off') || modalOpen()) return; const k = b.dataset.t;
+    if (k === 'go') play();
+    if (k === 'load') restoreSave();
+    if (k === 'set') openJournal('set');
+    if (k === 'new') { if (!has) return play(); if (!b.dataset.sure) { b.dataset.sure = 1; b.innerHTML = '<i>‹</i>Tap again: replaces your save<i>›</i>'; return; }
+      localStorage.removeItem(SAVE); try { sessionStorage.setItem('fmNoTitle', '1'); } catch (e) {} location.reload(); } };
+  const play = () => { removeEventListener('resize', lay); el.classList.add('out'); document.body.classList.remove('titling'); bootGame(); setTimeout(() => { el.style.display = 'none'; }, 700); };
+  window._titlePlay = play;
+}
+{ let skip = location.hash.includes('play'); try { if (sessionStorage.getItem('fmNoTitle')) { skip = true; sessionStorage.removeItem('fmNoTitle'); } } catch (e) {}
+  if (skip) bootGame(); else titleScreen(); }
