@@ -1029,7 +1029,7 @@ const stick = { x: 0, y: 0, id: null };
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || k.startsWith('ui_') || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const [b, k] of [['bJournal', 'journal']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
-  $('bJournal').addEventListener('click', () => openJournal(J ? J.tab : 'you')); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
+  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -1378,6 +1378,7 @@ const jSlot = (id, attrs = '', bg = '', n = 0) => `<div class="js" ${attrs} styl
 const jBar = (cls, v, max, label) => `<div class="jbar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i><span>${label}</span></div>`;
 const jTog = (k, on, label) => `<button class="jtog${on ? ' on' : ''}" data-k="${k}"><span>${label}</span><i></i></button>`;
 function openJournal(tab = 'you', o = {}) {
+  if (tab === 'bag' && !o.fromBag) return openBag();
   if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
   const jr = $('jr'), bk = $('jbook');
   J = { tab, st: { you: {}, mon: {}, craft: { cat: craftTab || 0, pick: -1 }, bag: { pick: -1, f: 'all' }, map: {}, set: {} }, btn: o.fromBag ? 'bBag' : 'bJournal', fromBag: o.fromBag };
@@ -1390,12 +1391,12 @@ function openJournal(tab = 'you', o = {}) {
     return J.tall ? `<div class="jp one"><i class="fern l"></i><div class="jh"><small>BENEATH THE BLOOM</small><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jbody">${P.l.body}</div>
       <div class="jh sub"><small>FIELD JOURNAL</small><h3>${P.r.title}</h3><div class="jrule"></div></div><div class="jbody">${P.r.body}</div><div class="jn">${i * 2 + 1}</div></div>`
       : page('l', P.l, i * 2 + 1) + '<div class="jsp"></div>' + page('r', P.r, i * 2 + 2); };
-  J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + JTABS.map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}"><img src="${ASSETS['jk_ic_' + (t === 'set' ? 'gear' : t)]}"></button>`).join('');
+  J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + (J.tab === 'bag' ? [] : JTABS.filter(([t]) => t !== 'bag')).map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}"><img src="${ASSETS['jk_ic_' + (t === 'set' ? 'gear' : t)]}"></button>`).join('');
   J.draw = () => { const keep = [...bk.querySelectorAll('.scr')].map(s => [s.scrollLeft, s.scrollTop]);
     bk.innerHTML = `<div class="jcov"></div><i class="jc tl"></i><i class="jc tr"></i><i class="jc bl"></i><i class="jc br"></i>${J.tall ? '' : '<i class="jstrap t"></i><i class="jstrap b"></i><i class="jcharm"></i>'}<div class="jpages">${J.pages()}</div><div class="jribs">${J.ribs()}</div>`;
     bk.querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); bk.onpointerdown = bk.onpointermove = bk.onpointerup = null; if (JR[J.tab].after) JR[J.tab].after(); };
   // turning to another ribbon: a page lifts and turns over (forwards to the right of the book, backwards to the left)
-  J.go = t => { if (t === 'close') return J.close(); if (t === J.tab || J.busy) return;
+  J.go = t => { if (t === 'close') return J.close(); if (t === J.tab || J.busy || t === 'bag') return;
     const order = JTABS.map(x => x[0]), fwd = order.indexOf(t) > order.indexOf(J.tab), pg = bk.querySelector('.jpages'), old = pg.innerHTML;
     if (J.tab === 'bag') J.st.bag.pick = -1;
     J.tab = t; if (t === 'craft') J.st.craft.cat = craftTab; J.draw(); const np = bk.querySelector('.jpages');
@@ -1556,7 +1557,7 @@ function openMap() { openJournal('map'); }
 function openSettings() { openJournal('set'); }
 // the bag: the satchel flies out of its button and opens, then the journal opens on the Bag pages
 function openBag() {
-  if (jrOpen()) return J.go('bag'); if (modalOpen()) return;
+  if (jrOpen()) { if (J.tab === 'bag') return; J.close(); return setTimeout(openBag, 260); } if (modalOpen()) return;
   const inv = $('inv'), sat = $('satch'), k = Math.max(1.5, Math.min(3, Math.floor(Math.min(innerWidth, innerHeight) / 150 * 2) / 2)); inv.style.setProperty('--k', k); inv.classList.add('show');
   const btn = $('bBag').getBoundingClientRect(), half = 30 * k, cx = innerWidth / 2 - half, cy = innerHeight / 2 - half;
   const from = `translate(${btn.left + btn.width / 2 - half}px,${btn.top + btn.height / 2 - half}px) scale(${btn.width / (60 * k)})`, mid = `translate(${cx}px,${cy}px) scale(1.12)`, at = `translate(${cx}px,${cy}px) scale(1)`;
