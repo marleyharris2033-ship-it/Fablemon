@@ -1670,7 +1670,7 @@ const jSlot = (id, attrs = '', bg = '', n = 0) => `<div class="js" ${attrs} styl
 const jBar = (cls, v, max, label) => `<div class="jbar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i><span>${label}</span></div>`;
 const jTog = (k, on, label) => `<button class="jtog${on ? ' on' : ''}" data-k="${k}"><span>${label}</span><i></i></button>`;
 function openJournal(tab = 'you', o = {}) {
-  if (tab === 'bag' && !o.fromBag) return openBag();
+  if (tab === 'bag') return openBag();
   if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
   const jr = $('jr'), bk = $('jbook');
   J = { tab, st: { you: {}, mon: {}, craft: { cat: craftTab || 0, pick: -1 }, bag: { pick: -1, f: 'all' }, map: {}, set: {} }, btn: o.fromBag ? 'bBag' : 'bJournal', fromBag: o.fromBag };
@@ -1701,7 +1701,7 @@ function openJournal(tab = 'you', o = {}) {
     setTimeout(() => { leaf.remove(); J.busy = false; J.draw(); }, 520); };
   J.close = () => { if (J.closing) return; J.closing = true; removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
     bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
-    if (J.fromBag && J.tab === 'bag') satchelClose(); setTimeout(() => { jr.classList.remove('show'); bk.innerHTML = ''; J = null; ui(); }, 220); };
+    setTimeout(() => { jr.classList.remove('show'); bk.innerHTML = ''; J = null; ui(); }, 220); };
   J.delta = () => { const b = $(J.btn).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
   J.rs = () => { lay(); J.draw(); }; addEventListener('resize', J.rs);
   jr.onclick = e => { if (!J || J.busy || J.closing) return; const r = e.target.closest('[data-tab]'); if (r) return J.go(r.dataset.tab); const el = e.target.closest('[data-k]'); if (el && el.dataset.k === 'i') return; if (el && JR[J.tab].click) { JR[J.tab].click(el, e); if (J && !J.noRedraw) J.draw(); if (J) J.noRedraw = false; } };
@@ -1847,27 +1847,87 @@ function monMenu() { openJournal('mon'); }
 function openCraft() { openJournal('craft'); }
 function openMap() { openJournal('map'); }
 function openSettings() { openJournal('set'); }
-// the bag: the satchel flies out of its button and opens, then the journal opens on the Bag pages
+// the bag: the old leather backpack, opened with the satchel (only reached through the satchel button)
 function openBag() {
-  if (jrOpen()) { if (J.tab === 'bag') return; J.close(); return setTimeout(openBag, 260); } if (modalOpen()) return;
-  const inv = $('inv'), sat = $('satch'), k = Math.max(1.5, Math.min(3, Math.floor(Math.min(innerWidth, innerHeight) / 150 * 2) / 2)); inv.style.setProperty('--k', k); inv.classList.add('show');
+  if (jrOpen()) { J.close(); return setTimeout(openBag, 260); }
+  if (bagOpen() || modalOpen()) return;
+  let pick = -1, eqPick = null, tab = 'all', drag = null, busy = true;
+  const inv = $('inv'), sat = $('satch'), pan = $('ipan');
+  for (const [v, k] of [['--panel', 'ui_panel'], ['--plaque', 'ui_plaque'], ['--tab', 'ui_tab'], ['--tabon', 'ui_tab_on'], ['--close', 'ui_close'], ['--closed', 'ui_close_down'], ['--tray', 'ui_tray'],
+    ['--slot', 'ui_slot'], ['--goldbar', 'ui_goldbar'], ['--bin', 'ui_bin'], ['--binopen', 'ui_bin_open']]) inv.style.setProperty(v, cssUrl(k));
+  // fit the panel to the screen: wide screens put the gear beside a 12-wide grid, tall screens stack it over a 6-wide grid
+  const lay = () => { const tall = innerWidth < innerHeight * 1.15, cols = tall ? 6 : 12, nw = tall ? 172 : 352, nh = tall ? 262 : 150;
+    const k = Math.max(1.5, Math.min(4, Math.floor(Math.min(innerWidth * .97 / nw, innerHeight * .94 / nh) * 2) / 2));
+    inv.style.setProperty('--k', k); inv.style.setProperty('--sl', 20 * k + 'px'); pan.style.setProperty('--cols', cols); pan.style.setProperty('--rows', INV / cols); pan.classList.toggle('tall', tall); return k; };
+  const slotBg = (i, s) => { const r = s ? rarity(s.id) : ''; return i === pick ? 'ui_slot_sel' : i === S.sel ? 'ui_slot_hot' : r ? 'ui_slot_' + r : 'ui_slot'; };
+  const islot = (i, s) => `<div class="islot" data-i="${i}" style="--slot:${cssUrl(slotBg(i, s))}">${s ? `<img class="px" src="${ASSETS[ITEMS[s.id].icon]}">${s.n > 1 ? `<b>${s.n}</b>` : ''}` : ''}</div>`;
+  const render = () => {
+    const show = i => tab === 'all' || (S.inv[i] && itemTab(S.inv[i].id) === tab);
+    let cells = ''; for (let i = 0; i < INV; i++) { if (!show(i)) continue; cells += islot(i, S.inv[i]); if (tab === 'all' && i === HOT - 1) cells += '<div class="hr"></div>'; }
+    if (tab !== 'all' && !cells) cells = '<div style="grid-column:1/-1;opacity:.7;font-size:calc(5.5px*var(--k));padding:calc(4px*var(--k))">Nothing here yet.</div>';
+    const eq = EQ_SLOTS.map(([sl, nm]) => { const id = S.equip[sl]; return `<div class="islot" data-eq="${sl}" title="${nm}" style="--slot:${cssUrl(eqPick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : 'ui_eq_' + sl)}">${id ? `<img class="px" src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; }).join('');
+    const s = pick >= 0 ? S.inv[pick] : null, it = s ? ITEMS[s.id] : eqPick ? ITEMS[S.equip[eqPick]] : null;
+    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
+      : `<span style="opacity:.8">Tap an item, then tap another slot to move it, or drag it. ${tab === 'all' ? 'The row above the line is your hotbar. ' : ''} Drop things on the bin to throw them away.</span><button class="ib" data-act="sort">↕ Sort</button>`;
+    pan.innerHTML = `<div class="top"><div class="plq">Backpack</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
+      <div class="body"><div class="side"><div class="eq">${eq}</div><div class="gb"><div class="gold"><img class="px" src="${ASSETS.ui_pouch}" style="width:calc(16px*var(--k));height:calc(16px*var(--k))"><div class="gbar">${S.gold.toLocaleString()}g</div></div><div class="bin" data-trash="1" title="Throw away"></div></div></div>
+      <div class="tray"><div class="grid2">${cells}</div></div></div><div class="info">${info}</div>`;
+  };
+  const draw = () => { render(); ui(); };
+  const move = (a, b) => { if (a === b) return; const A = S.inv[a], B = S.inv[b];
+    if (A && B && A.id === B.id) { const k = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k; A.n -= k; if (!A.n) S.inv[a] = null; } else { S.inv[a] = B; S.inv[b] = A; } save(); };
+  const trash = i => { const s = S.inv[i]; if (!s) return; if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); };
+  const wear = i => { const s = S.inv[i]; if (!s || !ITEMS[s.id].armour) return; const sl = ITEMS[s.id].armour, old = S.equip[sl]; S.inv[i] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast(`Wearing ${itemName(s.id)}`); save(); };
+  const takeOff = sl => { const id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); };
+  const sortBag = () => { const sl = S.inv; for (let i = 0; i < INV; i++) { const a = sl[i]; if (!a) continue; for (let j = i + 1; j < INV && a.n < ITEMS[a.id].stack; j++) { const b = sl[j]; if (b && b.id === a.id) { const k = Math.min(ITEMS[a.id].stack - a.n, b.n); a.n += k; b.n -= k; if (!b.n) sl[j] = null; } } }
+    const cat = id => { const t = ITEMS[id]; return t.tool ? 0 : t.seed ? 1 : CROPS[id] ? 2 : t.place ? 4 : 3; };
+    const rest = sl.slice(HOT).filter(Boolean).sort((a, b) => cat(a.id) - cat(b.id) || itemName(a.id).localeCompare(itemName(b.id))); for (let i = HOT; i < INV; i++) sl[i] = rest[i - HOT] || null; save(); };
+  pan.onclick = e => { if (busy) return; const b = e.target.closest('[data-tab],[data-act]'); if (!b) return;
+    if (b.dataset.tab) { tab = b.dataset.tab; pick = -1; eqPick = null; return draw(); }
+    const a = b.dataset.act;
+    if (a === 'close') return closeBag();
+    if (a === 'eat') { eatHeld(pick); if (!S.inv[pick]) pick = -1; }
+    if (a === 'wear') { wear(pick); pick = -1; } if (a === 'off') { takeOff(eqPick); eqPick = null; } if (a === 'sort') sortBag(); draw(); };
+  pan.onpointerdown = e => { if (busy) return; const el = e.target.closest('.islot,.bin'); if (!el) return; e.preventDefault();
+    if (el.dataset.trash) { if (pick >= 0) { trash(pick); pick = -1; draw(); } return; }
+    if (el.dataset.eq) { const sl = el.dataset.eq;
+      if (pick >= 0 && S.inv[pick] && ITEMS[S.inv[pick].id].armour === sl) { wear(pick); pick = -1; } else if (pick >= 0) toast("That doesn't go there.");
+      else eqPick = eqPick === sl || !S.equip[sl] ? null : sl; return draw(); }
+    eqPick = null; drag = { i: +el.dataset.i, x: e.clientX, y: e.clientY, moved: false, ghost: null, has: !!S.inv[+el.dataset.i] }; };
+  const onMove = e => { if (!drag || !drag.has) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; pick = -1; const g = document.createElement('img'); g.src = ASSETS[ITEMS[S.inv[drag.i].id].icon]; g.className = 'dragghost'; g.style.zIndex = 30; document.body.appendChild(g); drag.ghost = g; }
+    if (drag.ghost) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; const el = document.elementFromPoint(e.clientX, e.clientY), bin = pan.querySelector('.bin'); if (bin) bin.classList.toggle('hot', !!(el && el.closest('.bin'))); } };
+  const onUp = e => { if (!drag) return; const d = drag; drag = null; if (d.ghost) d.ghost.remove();
+    if (!d.moved) { if (pick < 0) { if (d.has) pick = d.i; } else { move(pick, d.i); pick = -1; } return draw(); }
+    const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest('.islot,.bin');
+    if (t && t.dataset.trash) trash(d.i); else if (t && t.dataset.eq) { if (ITEMS[S.inv[d.i].id].armour === t.dataset.eq) wear(d.i); else toast("That doesn't go there."); }
+    else if (t && t.dataset.i !== undefined) move(d.i, +t.dataset.i); draw(); };
+  addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
+  inv.onpointerdown = e => { if (!busy && e.target === inv) closeBag(); };
+  const onResize = () => { lay(); render(); }; addEventListener('resize', onResize);
+  // the satchel: from the button to the middle of the screen while its 6 frames play (slow start, quick finish), then the panel grows out of it
+  const k = lay(); render(); inv.classList.add('show');
   const btn = $('bBag').getBoundingClientRect(), half = 30 * k, cx = innerWidth / 2 - half, cy = innerHeight / 2 - half;
   const from = `translate(${btn.left + btn.width / 2 - half}px,${btn.top + btn.height / 2 - half}px) scale(${btn.width / (60 * k)})`, mid = `translate(${cx}px,${cy}px) scale(1.12)`, at = `translate(${cx}px,${cy}px) scale(1)`;
+  const frames = t => t.forEach((ms, f) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
   sat.src = ASSETS.ui_bag0; sat.style.opacity = 1; $('bBag').style.visibility = 'hidden';
   sat.animate([{ transform: from }, { transform: mid, offset: .7 }, { transform: at }], { duration: 300, easing: 'cubic-bezier(.25,.8,.35,1)', fill: 'forwards' });
-  [0, 110, 175, 220, 255, 285].forEach((ms, f) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
-  setTimeout(() => { openJournal('bag', { fromBag: true }); sat.animate([{ opacity: 1, transform: at }, { opacity: 0, transform: `translate(${cx}px,${cy}px) scale(1.3)` }], { duration: 200, easing: 'ease-in', fill: 'forwards' }); }, 300);
-  setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; }, 520);
+  frames([0, 110, 175, 220, 255, 285]);
+  setTimeout(() => { inv.classList.add('dim'); pan.classList.add('open'); sat.animate([{ opacity: 1, transform: at }, { opacity: 0, transform: `translate(${cx}px,${cy}px) scale(1.25)` }], { duration: 180, easing: 'ease-in', fill: 'forwards' }); }, 290);
+  setTimeout(() => { busy = false; }, 420);
+  function closeBag() {
+    if (busy) return; busy = true; pick = -1; eqPick = null;
+    removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('resize', onResize);
+    pan.classList.remove('open'); inv.classList.remove('dim');
+    const b2 = $('bBag').getBoundingClientRect(), k2 = parseFloat(inv.style.getPropertyValue('--k')), h2 = 30 * k2, c2x = innerWidth / 2 - h2, c2y = innerHeight / 2 - h2;
+    const at2 = `translate(${c2x}px,${c2y}px) scale(1)`, home = `translate(${b2.left + b2.width / 2 - h2}px,${b2.top + b2.height / 2 - h2}px) scale(${b2.width / (60 * k2)})`;
+    sat.src = ASSETS.ui_bag5; sat.animate([{ opacity: 0, transform: `translate(${c2x}px,${c2y}px) scale(1.2)` }, { opacity: 1, transform: at2, offset: .25 }, { opacity: 1, transform: at2, offset: .55 }, { opacity: 1, transform: home }], { duration: 400, easing: 'ease-in-out', fill: 'forwards' });
+    [[120, 4], [150, 3], [175, 2], [195, 1], [215, 0]].forEach(([ms, f]) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
+    setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; pan.innerHTML = ''; ui(); }, 400);
+  }
+  window._closeBag = closeBag;
 }
-function satchelClose() {
-  const inv = $('inv'), sat = $('satch'), k = parseFloat(inv.style.getPropertyValue('--k')) || 2, h = 30 * k, cx = innerWidth / 2 - h, cy = innerHeight / 2 - h, b = $('bBag').getBoundingClientRect();
-  const at = `translate(${cx}px,${cy}px) scale(1)`, home = `translate(${b.left + b.width / 2 - h}px,${b.top + b.height / 2 - h}px) scale(${b.width / (60 * k)})`;
-  inv.classList.add('show'); $('bBag').style.visibility = 'hidden'; sat.src = ASSETS.ui_bag5;
-  sat.animate([{ opacity: 0, transform: `translate(${cx}px,${cy}px) scale(1.2)` }, { opacity: 1, transform: at, offset: .3 }, { opacity: 1, transform: at, offset: .55 }, { opacity: 1, transform: home }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
-  [[140, 4], [170, 3], [195, 2], [215, 1], [235, 0]].forEach(([ms, f]) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
-  setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; }, 420);
-}
-addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } });
+addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } else if (e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });
 function nameMon(done) {
   const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
     return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;width:auto;height:auto;max-height:64px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
