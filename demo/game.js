@@ -230,7 +230,13 @@ const SPECIES = {
   gloamfox: { name: 'Gloamfox', type: 'Shade', role: 'melee', move: 'Shade Bite', fx: 'shadow_puff', cell: 40, stage: 1, blurb: 'a shadowy fox that darts in and bites.' },
 };
 const GEAR = JSON.parse(ASSETS.ui_gear || '{}');
-const STARTERS = ['emberkin', 'whirlsprig', 'ribbonfin'];
+// the starters (user's designs, 2 Dec 2026). Until their own evolutions are drawn they grow into the old lines' forms.
+Object.assign(SPECIES, {
+  flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 40, base: 37, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
+  knellum: { name: 'Knellum', type: 'Leaf', role: 'ranged', move: 'Root Knock', fx: 'leaf_whirl', cell: 40, base: 37, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target from afar.' },
+  skimble: { name: 'Skimble', type: 'Tide', role: 'magic', move: 'Skipping Stone', fx: 'water_splash', cell: 40, base: 37, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail; they splash over everything near where they land.' },
+});
+const STARTERS = ['flickit', 'knellum', 'skimble'];
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
 // wild Fablemon by role: health, attack and defence multipliers, walking speed, how far away they like to fight
 const WILD_ROLE = { tank: { hp: 1.5, atk: .8, def: 1.6, spd: 34, want: 18 }, melee: { hp: 1, atk: 1.1, def: 1, spd: 50, want: 18 }, ranged: { hp: .8, atk: .9, def: .7, spd: 44, want: 64 }, magic: { hp: .8, atk: 1, def: .7, spd: 40, want: 58 } };
@@ -328,6 +334,7 @@ try {
       if (S.mon.job) S.mon.job = { x: S.mon.job.x + O.x, y: S.mon.job.y + O.y }; S.mapV = 2; } }
   else { const o = JSON.parse(localStorage.getItem('fmTestFarm1')); if (o && o.mon) { Object.assign(S.mon, { name: o.mon.name || 'Emberkin', lv: o.mon.lv || 5, xp: o.mon.xp || 0 }); S.named = !!o.named; } }
 } catch (e) {}
+if (!localStorage.getItem(SAVE)) { S.mon.sp = 'flickit'; S.mon.name = 'Flickit'; }   // a new game starts with the new starters (old saves keep theirs)
 // ---------- inventory: 36 fixed slots like the original game; the hotbar is slots 0-11 ----------
 const INV = 36, HOT = 12;
 function invAdd(id, n = 1) {
@@ -1637,7 +1644,7 @@ function openBag() {
 }
 addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } else if (e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });
 function nameMon(done) {
-  const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
+  const pick = S.mon.sp || 'flickit', card = sp => { const P = SPECIES[sp];
     return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;width:auto;height:auto;max-height:64px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
   modal(`<h2>Choose your partner</h2><p>Three young Fablemon peek out from behind Hollis. Which one comes home with you?</p>
     <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
@@ -2430,7 +2437,7 @@ function titleScreen() {
   window._titlePlay = play;
 }
 { let skip = location.hash.includes('play'); try { if (sessionStorage.getItem('fmNoTitle')) { skip = true; sessionStorage.removeItem('fmNoTitle'); } } catch (e) {}
-  if (skip) bootGame(); else titleScreen(); }
+  if (skip) { $('title').style.display = 'none'; bootGame(); } else titleScreen(); }
 // turning the phone: some phones report the new size a moment late, so lay everything out again a few times after a turn
 { const again = () => [80, 250, 600].forEach(t => setTimeout(() => dispatchEvent(new Event('resize')), t));
   addEventListener('orientationchange', again); if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', again);
