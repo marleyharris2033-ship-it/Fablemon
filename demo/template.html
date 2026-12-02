@@ -142,6 +142,27 @@ input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid 
 #kpan .mpin{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;border:1px solid #1e1418;background:#F8D239;box-sizing:border-box}
 #kpan .mpin.me{width:6px;height:6px;margin:-3px 0 0 -3px;background:#CB2A2A;animation:mpin 1s ease-in-out infinite}#kpan .mpin.mon{background:#5BC9D2}
 @keyframes mpin{50%{transform:scale(1.5)}}
+/* settings, the arrow pad, moving the controls, the lessons card and choosing a spot */
+#kpan .setg{display:grid;grid-template-columns:repeat(var(--sc),1fr);gap:calc(6*var(--u)) calc(9*var(--u));padding:calc(3*var(--u))}
+#kpan .setg .kin{display:flex;flex-direction:column;gap:calc(2*var(--u))}#kpan .seg{display:flex;gap:calc(2*var(--u));flex-wrap:wrap}
+#stick,#dpad,#btns{transform-origin:0 100%;scale:var(--ctl,1)}#btns{transform-origin:100% 100%}
+#dpad{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(76px + env(safe-area-inset-bottom));width:128px;height:128px;z-index:4;display:none;touch-action:none}
+#dpad i{position:absolute;width:42px;height:42px;background:var(--cream);border:3px solid var(--ink);border-radius:8px;display:grid;place-items:center;font:900 18px Fable,Georgia,serif;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.35);pointer-events:none}
+#dpad .u{left:43px;top:0}#dpad .d{left:43px;bottom:0}#dpad .l{left:0;top:43px}#dpad .r{right:0;top:43px}
+#dpad[data-d*="u"] .u,#dpad[data-d*="d"] .d,#dpad[data-d*="l"] .l,#dpad[data-d*="r"] .r{background:var(--amber);transform:translateY(2px);box-shadow:none}
+body.dpad #stick{display:none}body.dpad #dpad{display:block}body.tapmode #stick{display:none}
+@media (orientation:landscape) and (max-height:500px){#dpad{bottom:calc(14px + env(safe-area-inset-bottom))}}
+body.hudEdit #stick,body.hudEdit #dpad,body.hudEdit #btns{outline:3px dashed var(--amber);outline-offset:4px;cursor:move;display:flex}body.hudEdit #btns{display:flex}body.hudEdit #dpad{display:block}
+body.hudEdit.tapmode #stick{display:block}
+#hudBar,#pick{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));z-index:21;display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
+  border-style:solid;border-width:24px;border-image-source:var(--ui-panel);border-image-slice:16 fill;padding:0 4px;color:#F4E8CC;font:600 14px/1.3 Fable,Georgia,serif;max-width:94vw}
+#pick{width:min(94vw,520px);flex-wrap:nowrap;top:calc(104px + env(safe-area-inset-top))}@media (orientation:landscape) and (max-height:500px){#pick{top:auto;bottom:calc(64px + env(safe-area-inset-bottom))}}#pick span{flex:1;font-size:13px}body.picking #quest{display:none}
+#hudBar button,#pick button{font:700 14px Fable,Georgia,serif;padding:6px 12px;border:2px solid #2a1a20;background:#B5754D;color:#FFF3DA;border-radius:4px;box-shadow:inset 0 2px 0 #DAA463,0 2px 0 #2a1a20;cursor:pointer}
+#hudBar button.go,#pick button.go{background:#479757;box-shadow:inset 0 2px 0 #64B63B,0 2px 0 #2a1a20}#pick button.off{opacity:.5}
+body.picking #btns{display:none}
+#quest{position:relative;z-index:5;display:none;max-width:min(62vw,250px);cursor:pointer;
+  border-style:solid;border-width:16px;border-image-source:var(--ui-panel);border-image-slice:16 fill;padding:0 2px;margin:-6px 0 0 -6px;color:#F4E8CC;font:500 12px/1.3 Fable,Georgia,serif}
+#quest b{color:#FCE7A8;font-size:12px}#quest div{font-weight:700;font-size:13px}#quest small{display:block;opacity:.9}#quest small.ok{color:#9BC246}
 #topR .sq img{width:100%;height:100%;image-rendering:pixelated;object-fit:contain;pointer-events:none}
 /* the general pop-up and its buttons use the same kit */
 #modal .panel.kit{border:0;border-style:solid;border-width:32px;border-image-source:var(--ui-panel);border-image-slice:16 fill;border-radius:0;box-shadow:none;background:none;padding:0 4px 4px;color:#F4E8CC}
@@ -154,13 +175,15 @@ input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid 
 </head>
 <body>
 <div id="top"><div id="clock" class="panel"><div id="dateT">Mon. 1 Spring</div><div id="timeT">6:00 am</div><div class="gl"><i></i><span id="goldN">0</span></div><div class="hpr"><b id="heroLv">Lv 1</b><span class="bar hb"><i id="heroHp"></i></span><span class="bar mb"><i id="monHp"></i></span></div></div></div>
-<div id="topR"><div id="bHero" class="panel sq" title="You">⚔</div><div id="bMon" class="panel sq" title="Your Fablemon">🐾</div><div id="bCraft" class="panel sq" title="Craft">🔨</div><div id="bBag" class="panel sq" title="Bag">🎒</div><div id="bMap" class="panel sq" title="Map">M</div><div id="bInfo" class="panel sq" title="Settings and help">i</div></div>
+<div id="topR"><div id="bHero" class="panel sq" title="You">⚔</div><div id="bMon" class="panel sq" title="Your Fablemon">🐾</div><div id="bCraft" class="panel sq" title="Craft">🔨</div><div id="bBag" class="panel sq" title="Bag">🎒</div><div id="bMap" class="panel sq" title="Map">M</div><div id="bInfo" class="panel sq" title="Settings">⚙</div></div>
 <div id="energy" class="panel"><i id="enFill"></i><b>E</b></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
-<div id="stick"><div id="knob"></div></div>
+<div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
 <div id="btns"><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
-<div id="toast" class="panel"></div>
+<div id="toast" class="panel"></div><div id="quest"></div>
+<div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".7" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
+<div id="pick"><span id="pickT"></span><button id="pickNo">Cancel</button><button class="go" id="pickGo">Place here</button></div>
 <div id="inv"><img id="satch" class="px" alt=""><div id="ipan"></div></div>
 <div id="km"><div id="kpan"></div></div>
 <div id="modal"><div class="panel kit" id="mbox"></div></div>

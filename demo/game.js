@@ -317,7 +317,7 @@ const DV = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
 let actHeld = false;
 
 // ---------- save (the older test-farm save carries its Fablemon across) ----------
-const fresh = () => ({ v: 2, mapV: 2, objs: {}, fences: {}, paths: {}, coop: null, barn: null, animals: [], inv: null, sel: 0, day: 1, time: 360, energy: MAX_EN, gold: 500, water: CAN_MAX, rain: false, ship: {}, soil: {}, cleared: {}, extra: [], mon: { name: 'Emberkin', lv: 5, xp: 0, hp: 50, job: null }, named: false });
+const fresh = () => ({ v: 2, mapV: 2, objs: {}, fences: {}, paths: {}, coop: null, barn: null, animals: [], inv: null, sel: 0, day: 1, time: 360, energy: MAX_EN, gold: 500, water: CAN_MAX, rain: false, ship: {}, soil: {}, cleared: {}, extra: [], mon: { name: 'Emberkin', lv: 5, xp: 0, hp: 50, job: null }, named: false, intro: 'wake' });
 let S = fresh();
 try {
   const s = JSON.parse(localStorage.getItem(SAVE));
@@ -440,6 +440,14 @@ const inR = (x, y, [a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h;
 const penFence = k => { const st = SITES[k], P = st.pen, out = new Set(); for (let x = P.x0; x <= P.x1; x++) for (const y of [P.y0, P.y1]) out.add(x + ',' + y);
   for (let y = P.y0; y <= P.y1; y++) for (const x of [P.x0, P.x1]) out.add(x + ',' + y); for (const [x, y] of st.gate) out.delete(x + ',' + y);
   return out; };
+const SITE0 = JSON.parse(JSON.stringify(SITES));
+const siteBox = st => { const xs = [st.x, st.x + st.w - 1, st.pen.x0, st.pen.x1, st.sign[0], st.manger[0] + 1], ys = [st.y, st.y + st.h - 1, st.pen.y0, st.pen.y1, st.sign[1], st.manger[1]];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+function shiftSite(id, dx, dy) { const a = SITE0[id], st = SITES[id];
+  st.x = a.x + dx; st.y = a.y + dy; st.solid = [a.solid[0] + dx, a.solid[1] + dy, a.solid[2], a.solid[3]]; st.pen = { x0: a.pen.x0 + dx, x1: a.pen.x1 + dx, y0: a.pen.y0 + dy, y1: a.pen.y1 + dy };
+  st.gate = a.gate.map(([x, y]) => [x + dx, y + dy]); st.manger = [a.manger[0] + dx, a.manger[1] + dy]; st.sign = [a.sign[0] + dx, a.sign[1] + dy];
+  try { PEN_FENCE[id] = penFence(id); } catch (e) {} }
+for (const id of Object.keys(SITES)) if (S[id] && S[id].at) shiftSite(id, ...S[id].at);   // a coop or barn you placed somewhere else
 const PEN_FENCE = { coop: penFence('coop'), barn: penFence('barn') };
 const fenceAt = (x, y) => !!((S.fences[x + ',' + y] && S.fences[x + ',' + y] !== 'o') || Object.keys(SITES).some(k => S[k] && S[k].built && PEN_FENCE[k].has(x + ',' + y)));
 function dynBlock(x, y) {
@@ -477,6 +485,8 @@ class Farm extends Phaser.Scene {
     }
   }
   create() {
+    if (S.intro === 'wake' && this.scene.key === 'farm') { this.redirect = true; window._spawn = 'bed'; return this.scene.start('house'); }
+    this.redirect = false;
     window.scene = this; this.sleeping = false;
     const tt = this.textures.get('terrain'); if (!tt.has('soil_d')) { tt.add('soil_d', 0, 331, 140, 26, 25); tt.add('soil_w', 0, 331, 204, 26, 25); }
     furnTextures(this); if (!this.textures.exists('ground')) this.makeGround(); this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-10);
@@ -497,7 +507,7 @@ class Farm extends Phaser.Scene {
     if (!S.named) this.mspr.setVisible(false);
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
     this.rainG = this.add.graphics().setScrollFactor(0).setDepth(9001); this.drops = Array.from({ length: 70 }, () => [Math.random() * 1.2, Math.random()]);
-    this.cam = this.cameras.main; this.cam.setBounds(0, 0, W * T, H * T); this.cam.setRoundPixels(true);
+    this.cam = this.cameras.main; this.cam.setBounds(0, 0, W * T, H * T); this.cam.setRoundPixels(true); this.wireTap();
     this.applyZoom(); this.cam.startFollow(this.pspr, true, .2, .2);
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
     this.makeGhost(); this.makeTall();
@@ -616,14 +626,19 @@ class Farm extends Phaser.Scene {
   // ---------- Hollis (stand-in art): meets you, gives you your Fablemon, explains things, shows you the Rootgate and the town ground ----------
   startGuide() {
     if (!S.intro) S.intro = S.named ? 'done' : 'start';
-    const at = S.intro === 'done' ? GUIDE.camp : S.intro === 'start' ? [DOOR.x + .5, O.y + 19.5] : S.intro === 'tree' ? [this.p.tx + 1.5, this.p.ty + 1.5] : [ROOTGATE.door[0] + .5, PLAZA.y + PLAZA.h + .5];
+    if (S.intro === 'wake') S.intro = 'start';
+    const at = S.intro === 'done' ? GUIDE.camp : S.intro === 'start' ? [DOOR.x + .5, DOOR.y + 3.5] : S.intro === 'lessons' ? [this.p.tx + 2.5, this.p.ty + 1.5] : S.intro === 'tree' ? [this.p.tx + 1.5, this.p.ty + 1.5] : [ROOTGATE.door[0] + .5, PLAZA.y + PLAZA.h + .5];
     const g = this.guide = { x: at[0] * T, y: at[1] * T, dir: S.intro === 'done' ? 'down' : 'up', path: [], wait: false, then: null };
     g.spr = this.add.sprite(g.x, g.y, 'npc_guide', 75).setOrigin(.5, 1);
     g.tag = this.add.text(g.x, g.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999).setVisible(false);
-    if (S.intro === 'start') this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => nameMon(() => { this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y; this.guideTalk(GUIDE.basics, () => this.guideToTree()); })));
+    if (S.intro === 'start') this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => nameMon(() => { this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y; this.offerLessons(); })));
     else if (S.intro === 'tree') this.guideToTree(); else if (S.intro === 'town') this.guideToTown();
+    else if (S.intro === 'lessons') { S.tut = S.tut || { i: 0, n: {} }; const L = LESSONS[S.tut.i]; if (L && L.wild && !L.goals.every(tutGoalDone)) this.tutWild(); }
+    questUi();
   }
-  guideToTree() { S.intro = 'tree'; save(); toast('Follow Hollis to the Rootgate', 2400);
+  offerLessons() { modal(`<h2>Hollis</h2><p>"Right then. Shall I show you how things work round here? I'll stay with you while you get the hang of it."</p><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mNo">I'll manage</button><button class="mbtn go" id="mYes">Show me</button></div>`, () => {
+    $('mYes').onclick = () => { closeModal(); this.startLessons(); }; $('mNo').onclick = () => { closeModal(); this.guideTalk([["Suit yourself. You can ask me anything later: I'll be at my camp by the trader. Now, come with me. There's something you need to see."]], () => this.guideToTree()); }; }); }
+  guideToTree() { S.intro = 'tree'; questUi(); save(); toast('Follow Hollis to the Rootgate', 2400);
     this.guideWalk([[DOOR.x + .5, O.y + 19], [72, O.y + 19], [72, PLAZA.y + PLAZA.h + 1], [ROOTGATE.door[0] + .5, ROOTGATE.door[1] + 3]], () => this.guideTalk(GUIDE.tree, () => this.guideToTown()), true); }
   guideToTown() { S.intro = 'town'; save(); toast('Follow Hollis to the town ground', 2400);
     this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, 61], [90, 61], [97, 56]], () => this.guideTalk(GUIDE.town, () => { S.intro = 'done'; save(); toast('Hollis heads back to his camp'); this.guideWalk([[90, 61], [72, 61], GUIDE.camp], null); }), true); }
@@ -635,8 +650,10 @@ class Farm extends Phaser.Scene {
     show(); }
   guideUpdate(dt) {
     const g = this.guide; if (!g) return; const p = this.p, far = Math.hypot(p.x - g.x, p.y - g.y);
-    g.tag.setVisible(S.intro !== 'done' && (!g.path.length || g.wait)).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
-    if (g.path.length && !modalOpen()) {
+    if (S.intro === 'lessons') { const h = held(); if (h && ITEMS[h.id].weapon) questEv('hold_weapon'); }
+    g.tag.setVisible(S.intro !== 'done' && S.intro !== 'lessons' && (!g.path.length || g.wait)).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
+    if (S.intro === 'lessons' && !g.path.length && !g.then) { if (!modalOpen()) this.guideFollow(dt); }
+    else if (g.path.length && !modalOpen()) {
       g.wait = g.follow && far > 6 * T;
       if (!g.wait) { const [tx, ty] = g.path[0], dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy), st = Math.min(d, 84 * dt);
         if (d > .5) { g.x += dx / d * st; g.y += dy / d * st; g.dir = this.dirOf(dx, dy, g.dir); g.spr.play('g_walk_' + g.dir, true); } else { g.path.shift(); if (!g.path.length && !g.then) g.dir = 'down'; } }
@@ -741,14 +758,15 @@ class Farm extends Phaser.Scene {
 
   // ---------- actions ----------
   use() {
-    if (this.p.act || this.p.step || this.battle || this.sleeping) return;
+    if (this.p.act || this.p.step || this.battle || this.sleeping || this.picking) return;
+    { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
     { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
     const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? h.id : ITEMS[h.id].seed ? 'seeds' : 'item';
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fy === STAND.y + 1 && fx >= STAND.x && fx <= STAND.x + 2) return openShop();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
-    if (this.guide && S.intro === 'done' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) return askHollis(this);
+    if (this.guide && (S.intro === 'done' || S.intro === 'lessons') && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) return S.intro === 'lessons' ? this.guideTalk(LESSONS[S.tut.i].talk) : askHollis(this);
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
     if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); this.pop(fx, fy, { [s.c.t]: 1 }); toast('+1 ' + CROPS[s.c.t].name); s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
@@ -765,20 +783,20 @@ class Farm extends Phaser.Scene {
     if (tool === 'hoe') {
       if (s) return toast('This soil is already dug');
       if (blocked(fx, fy) || ter[fy][fx] || inWild(fx, fy)) return toast("You can't dig there. The wild places stay wild.");
-      return this.act('dig', 2, () => { S.soil[k] = { w: S.rain, c: null }; this.drawSoil(k); save(); });
+      return this.act('dig', 2, () => { S.soil[k] = { w: S.rain, c: null }; this.drawSoil(k); save(); questEv('dig'); });
     }
     if (tool === 'pickaxe' && s && !s.c) return this.act('mine', 2, () => { delete S.soil[k]; this.drawSoil(k); save(); });
     if (tool === 'can') {
       if (!s) return toast('Water dug soil');
       if (!S.water) return toast('Your can is empty. Fill it at the pond or the well');
-      return this.act('water', 2, () => { S.water--; s.w = true; this.drawSoil(k); ui(); save(); });
+      return this.act('water', 2, () => { S.water--; s.w = true; this.drawSoil(k); ui(); save(); questEv('water'); });
     }
     if (tool === 'seeds') {
       const c = ITEMS[h.id].seed;
       if (!s) return toast('Dig the soil with your hoe first');
       if (s.c) return toast('Something is already growing here');
       
-      return this.act('pick', 0, () => { invRemove('seed_' + c, 1); s.c = { t: c, g: s.fert ? 1 : 0 }; s.fert = 0; this.drawSoil(k); ui(); save(); });
+      return this.act('pick', 0, () => { invRemove('seed_' + c, 1); s.c = { t: c, g: s.fert ? 1 : 0 }; s.fert = 0; this.drawSoil(k); ui(); save(); questEv('plant'); });
     }
     if (tool === 'hand' || tool === 'item') return h ? toast(ITEMS[h.id].desc || itemName(h.id)) : null;
     return this.act(tool === 'scythe' ? 'pick' : tool === 'can' ? 'water' : tool === 'hoe' ? 'dig' : tool === 'pickaxe' ? 'mine' : 'chop', 0, () => {});
@@ -793,7 +811,7 @@ class Farm extends Phaser.Scene {
     const D = DEBRIS[d.k]; d.hp--;
     this.chips(d.x * T + 8, d.y * T + 6, D.tool === 'pickaxe' ? 0x978072 : D.tool === 'scythe' ? 0x64B63B : 0xB5754D);
     if (d.hp > 0) { const x0 = d.x * T + 8; this.tweens.add({ targets: d.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => d.spr && d.spr.setX(x0) }); return; }
-    const items = D.drop(); for (const [id, n] of Object.entries(items)) addItem(id, n);
+    const items = D.drop(); for (const [id, n] of Object.entries(items)) addItem(id, n); questEv('clear', D.tool);
     this.pop(d.x, d.y, items); toast(Object.entries(items).map(([id, n]) => `+${n} ${itemName(id)}`).join('   '));
     const key = d.x + ',' + d.y;
     if (D.tree) {
@@ -909,8 +927,9 @@ class Farm extends Phaser.Scene {
 
   // ---------- frame ----------
   update(_, ms) {
+    if (this.redirect) return;
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
-    const [vx, vy] = modalOpen() || this.sleeping ? [0, 0] : stickVec(this);
+    const [vx, vy] = this.moveVec();
     this.tickClock(dt);
     {
       if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
@@ -1008,13 +1027,91 @@ const stick = { x: 0, y: 0, id: null };
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || k.startsWith('ui_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const [b, k] of [['bHero', 'hero'], ['bMon', 'mon'], ['bCraft', 'craft'], ['bMap', 'map'], ['bInfo', 'gear']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
-  $('bInfo').addEventListener('click', info); $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu()); $('bMap').addEventListener('click', () => openMap());
+  $('bInfo').addEventListener('click', openSettings); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag); $('bCraft').addEventListener('click', openCraft); $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('bMon').addEventListener('click', () => monMenu()); $('bHero').addEventListener('click', () => heroMenu()); $('bMap').addEventListener('click', () => openMap());
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
   if (k) { if (k.LEFT.isDown || k.A.isDown) x = -1; if (k.RIGHT.isDown || k.D.isDown) x = 1; if (k.UP.isDown || k.W.isDown) y = -1; if (k.DOWN.isDown || k.S.isDown) y = 1; }
   const n = Math.hypot(x, y); if (n < .2) return [0, 0]; return n > 1 ? [x / n, y / n] : [x, y];
 }
+
+// ---------- settings (copied from the main game: controls, auto tool, moving and resizing the controls, saving and backing up) ----------
+const OPTS_KEY = SAVE + '_opts';
+const opts = Object.assign({ controls: matchMedia('(pointer:coarse)').matches ? 'joystick' : 'joystick', autoTool: false, hud: null }, (() => { try { return JSON.parse(localStorage.getItem(OPTS_KEY)) || {}; } catch (e) { return {}; } })());
+const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch (e) {} };
+const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
+function applyHud() {
+  const h = opts.hud || hudDef(), b = document.body; b.classList.toggle('dpad', opts.controls === 'dpad'); b.classList.toggle('tapmode', opts.controls === 'tap');
+  b.style.setProperty('--ctl', h.s || 1);
+  for (const [id, x, y] of [['stick', h.sx, h.sy], ['dpad', h.sx, h.sy], ['btns', h.bx, h.by]]) { const el = $(id); if (!el) continue;
+    if (x == null) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); }
+    else { el.classList.add('moved'); el.style.left = x * innerWidth + 'px'; el.style.top = y * innerHeight + 'px'; el.style.right = el.style.bottom = 'auto'; } }
+}
+addEventListener('resize', () => applyHud());
+function hudEdit(on) {
+  document.body.classList.toggle('hudEdit', on); $('hudBar').style.display = on ? 'flex' : 'none';
+  if (on) { opts.hud = opts.hud || hudDef(); $('hudSize').value = opts.hud.s || 1; } else { saveOpts(); toast('Controls saved', 1200); }
+}
+(() => {
+  const drag = (el, kx, ky) => el.addEventListener('pointerdown', e => { if (!document.body.classList.contains('hudEdit')) return; e.preventDefault(); e.stopPropagation();
+    const r = el.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; el.setPointerCapture(e.pointerId);
+    const mv = ev => { opts.hud[kx] = Math.max(0, Math.min(.95, (ev.clientX - ox) / innerWidth)); opts.hud[ky] = Math.max(0, Math.min(.95, (ev.clientY - oy) / innerHeight)); applyHud(); };
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); saveOpts(); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }, true);
+  drag($('stick'), 'sx', 'sy'); drag($('dpad'), 'sx', 'sy'); drag($('btns'), 'bx', 'by');
+  $('hudSize').oninput = e => { opts.hud.s = +e.target.value; applyHud(); };
+  $('hudDone').onclick = () => hudEdit(false); $('hudReset').onclick = () => { opts.hud = hudDef(); applyHud(); };
+  // the arrow pad: eight directions from where your thumb is, so pressing between two arrows walks diagonally
+  const el = $('dpad'); let id = null;
+  const set = (cx, cy) => { const r = el.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < r.width * .12) { stick.x = stick.y = 0; return; } const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4; stick.x = Math.round(Math.cos(a)); stick.y = Math.round(Math.sin(a));
+    el.dataset.d = (stick.y < 0 ? 'u' : stick.y > 0 ? 'd' : '') + (stick.x < 0 ? 'l' : stick.x > 0 ? 'r' : ''); };
+  el.addEventListener('pointerdown', e => { if (document.body.classList.contains('hudEdit')) return; id = e.pointerId; el.setPointerCapture(id); set(e.clientX, e.clientY); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id) set(e.clientX, e.clientY); });
+  const up = e => { if (e.pointerId !== id) return; id = null; stick.x = stick.y = 0; el.dataset.d = ''; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  applyHud();
+})();
+// the right tool for what's in front of you (only tools on your hotbar)
+function autoTool(fx, fy) {
+  if (!opts.autoTool) return; const h = held(); if (h && !ITEMS[h.id].tool) return;
+  const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
+  if (!want || (h && h.id === want)) return; const i = S.inv.findIndex((q, k) => k < HOT && q && q.id === want); if (i >= 0) { S.sel = i; ui(); }
+}
+function openSettings() {
+  const seg = (a, cur, list) => `<div class="seg">${list.map(([v, l]) => `<button class="kb${String(cur) === String(v) ? ' go' : ''}" data-k="${a}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const m = opts.controls;
+  kitMenu({ btn: 'bInfo', icon: 'ui_top_gear', title: () => 'Settings',
+    size: tall => tall ? [176, 312] : [330, 178],
+    render: tall => `<div class="setg" style="--sc:${tall ? 1 : 2}">
+      <div class="kin"><b>Controls</b>${seg('ctl', m, [['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']])}
+        <small>${m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you are holding on them. Hold to keep swinging.' : m === 'dpad' ? 'Walk with the arrow buttons (press between two for diagonals) and press USE.' : 'Walk with the joystick and press USE.'}</small>
+        <div class="row2"><button class="kb${opts.autoTool ? ' go' : ''}" data-k="auto">${opts.autoTool ? '✓ ' : ''}Auto-switch to the right tool</button></div></div>
+      <div class="kin"><b>Screen</b><div class="row2"><button class="kb" data-k="hud">Move and resize the controls</button></div><small>Drag the joystick and buttons wherever suits your thumbs.</small></div>
+      <div class="kin"><b>Your game</b><div class="row2"><button class="kb go" data-k="save">Save now</button><button class="kb" data-k="backup">Back up</button><button class="kb" data-k="restore">Restore</button></div>
+        <small>The game also saves as you play and each night. Back up copies your whole save as text you can keep somewhere safe.</small>
+        <div class="row2"><button class="kb${S.freeMats ? ' go' : ''}" data-k="free">${S.freeMats ? '✓ ' : ''}Unlimited materials (testing)</button><button class="kb" data-k="wipe">Start over</button></div></div>
+      <div class="kin"><b>Help</b><div class="row2"><button class="kb" data-k="help">How to play</button></div><small>Keyboard: WASD or arrows to walk, Space to use, J to attack, K to dodge, 1–0 for the hotbar, M for the map. Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small></div></div>`,
+    click: el => { const k = el.dataset.k;
+      if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); toast(opts.controls === 'tap' ? 'Tap to go' : opts.controls === 'dpad' ? 'Arrow buttons' : 'Joystick', 1100); }
+      if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
+      if (k === 'hud') { KM.close(); return setTimeout(() => hudEdit(true), 220); }
+      if (k === 'save') { save(); toast('Saved'); }
+      if (k === 'backup') { KM.close(); return setTimeout(backupSave, 220); }
+      if (k === 'restore') { KM.close(); return setTimeout(restoreSave, 220); }
+      if (k === 'free') { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fiber and money' : 'Back to normal'); }
+      if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to wipe'; return; } localStorage.removeItem(SAVE); location.reload(); return; }
+      if (k === 'help') { KM.close(); return setTimeout(info, 220); }
+      KM.draw(); } });
+}
+function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE) || '')));
+  modal(`<h2>Back up</h2><p>This is your whole save. Copy it and keep it somewhere safe, like a note on your phone.</p><textarea id="mSave" readonly style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text">${txt}</textarea>
+    <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mCopy">Copy</button></div>`, () => {
+    $('mClose').onclick = closeModal; $('mCopy').onclick = () => { const t = $('mSave'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => toast('Copied'), () => { document.execCommand('copy'); toast('Copied'); }); } catch (e) { document.execCommand('copy'); toast('Copied'); } }; }); }
+function restoreSave() {
+  modal(`<h2>Restore</h2><p>Paste a backed-up save. It replaces the game you're playing now.</p><textarea id="mSave" style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text"></textarea>
+    <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Cancel</button><button class="mbtn go" id="mLoad">Restore</button></div>`, () => {
+    $('mClose').onclick = closeModal; $('mLoad').onclick = () => { try { const s = decodeURIComponent(escape(atob($('mSave').value.trim()))), o = JSON.parse(s); if (!o || o.v !== 2) throw 0; localStorage.setItem(SAVE, s); location.reload(); } catch (e) { toast("That doesn't look like a Fablemon save"); } }; }); }
 
 // ---------- UI ----------
 let toastT;
@@ -1064,7 +1161,7 @@ function openBin() {
   modal(`<h2>Shipping bin</h2><p>Tap an item to put them all in. You're paid the next morning.</p>${itemRows(sellable, true)}
     <p><b>In the bin:</b> ${Object.entries(S.ship).map(([id, n]) => `${itemName(id)} ×${n}`).join(', ') || 'nothing'}${shipVal ? ` (${shipVal}g tomorrow)` : ''}</p>${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
-    for (const c of document.querySelectorAll('.cell[data-id]')) c.onclick = () => { const id = c.dataset.id; S.ship[id] = (S.ship[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); openBin(); };
+    for (const c of document.querySelectorAll('.cell[data-id]')) c.onclick = () => { const id = c.dataset.id; S.ship[id] = (S.ship[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); questEv('ship'); openBin(); };
   });
 }
 function openShop() {
@@ -1243,19 +1340,19 @@ function monMenu() {
     size: tall => tall ? [176, 300] : [292, 172],
     render: tall => { const sp = monSp(), P = SP(), R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
       const pic = `<div class="kin pic" style="width:calc(${tall ? 156 : 104}*var(--u));height:calc(${tall ? 80 : 76}*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, tall ? 56 : 52)}</div></div>`;
-      const jobTxt = `<small>${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} area. ${j ? "It's working, so it won't fight." : 'Choose "Work here" and it looks after the ground around you.'}</small>`;
+      const jobTxt = `<small>${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} area. ${j ? "It's working, so it won't fight." : 'Choose "Work here" and pick the patch it looks after.'}</small>`;
       const left = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));align-items:center;${tall ? '' : 'width:calc(100*var(--u))'}">${pic}<small style="text-align:center"><b>${P.name}</b> · ${P.type} · <img src="${ASSETS['sk_' + P.role]}" style="width:calc(8*var(--u));height:calc(8*var(--u));vertical-align:middle"> ${R.name}${bond ? ' · ' + '♥'.repeat(bond) : ''}</small>${tall ? '' : jobTxt}</div>`;
       const right = `<div style="display:flex;flex-direction:column;gap:calc(2*var(--u));flex:1;min-width:calc(150*var(--u))">
         <div class="row2" style="justify-content:space-between"><b>Level ${S.mon.lv}</b>${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : `<small>Attack: ${P.move}</small>`}</div>
         ${kBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${kBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}
         <div class="kin">${Object.keys(MON_STATS).map(stat).join('')}</div>
-        <div class="kin dk"><div class="row2"><b style="flex:1">Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}${tall ? '' : `<button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button>`}</div>${tall ? jobTxt : ''}</div>
-        ${tall ? `<div class="row2" style="justify-content:flex-end"><button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div>` : ''}</div>`;
+        <div class="kin dk"><div class="row2"><b style="flex:1">Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}${tall ? '' : `${j ? '<button class="kb" data-k="area">Move area</button>' : ''}<button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button>`}</div>${tall ? jobTxt : ''}</div>
+        ${tall ? `<div class="row2" style="justify-content:flex-end">${j ? '<button class="kb" data-k="area">Move area</button>' : ''}<button class="kb${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div>` : ''}</div>`;
       return `<div style="display:flex;gap:calc(5*var(--u));${tall ? 'flex-direction:column;align-items:center' : 'align-items:flex-start'}">${left}${right}</div>`; },
     click: el => { const k = el.dataset.k;
       if (k === 'pt') { const s = el.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[s] = (S.mon.st[s] || 0) + 1; if (s === 'vit') S.mon.hp += 6; save(); ui(); }
-      if (k === 'job') { if (S.mon.job) { S.mon.job = null; toast(S.mon.name + ' is following you again'); }
-        else { S.mon.job = { x: scene.p.tx, y: scene.p.ty }; toast(S.mon.name + ' will work around this spot: ' + JOBS[SP().type].name); scene.showArea && scene.showArea(); } save(); return KM.close(); }
+      if (k === 'job') { if (S.mon.job) { S.mon.job = null; toast(S.mon.name + ' is following you again'); save(); return KM.close(); } KM.close(); return setTimeout(chooseWorkArea, 220); }
+      if (k === 'area') { KM.close(); return setTimeout(chooseWorkArea, 220); }
       KM.draw(); } });
 }
 // ---- Crafting: categories, what you can make in that category, and the details of the one you picked ----
@@ -1281,7 +1378,7 @@ function openCraft() {
       if (k === 'cat') { craftTab = +el.dataset.i; craftPick = -1; }
       if (k === 'r') craftPick = +el.dataset.i;
       if (k === 'make') { const r = RECIPES[craftPick]; if (!r) return; if (!can(r)) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
-        for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); }
+        for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); questEv('craft', r.out); }
       const sc = $('kpan').querySelectorAll('.scr'), keep = [...sc].map(s => [s.scrollLeft, s.scrollTop]); KM.draw(); $('kpan').querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); } });
 }
 // ---------- the valley map: drawn from the world itself, 3 pixels a tile, in the backpack frame; drag to look around ----------
@@ -1352,6 +1449,131 @@ function openMap() {
   const rd = KM.draw; KM.draw = () => { rd(); KM.wireMap(); }; KM.wireMap(); centre();
   const rs = KM.rs; removeEventListener('resize', rs); KM.rs = () => { rs(); KM.wireMap(); centre(); }; addEventListener('resize', KM.rs);
 }
+// ---------- Hollis's lessons: a starting quest; he stays by you and walks you through each part of the game ----------
+const LESSONS = [
+  { name: 'Clear the weeds', goals: [['clear_scythe', 3, 'Cut 3 weeds with the scythe']],
+    talk: [["First things first: this place is overrun. Take your scythe, stand facing a clump of weeds and press USE. Weeds give you fibre, and the scythe costs you no energy."]] },
+  { name: 'Wood and stone', goals: [['clear_axe', 1, 'Chop a tree, stump or bush with the axe'], ['clear_pickaxe', 1, 'Break a rock with the pickaxe']],
+    talk: [["Good. You'll want wood and stone for just about everything you build. The axe fells trees, stumps and bushes. The pickaxe breaks rocks. Each swing uses a bit of energy, so watch the bar on the right."]] },
+  { name: 'Grow something', goals: [['dig', 1, 'Dig soil with the hoe'], ['plant', 1, 'Plant a seed in it'], ['water', 1, 'Water it with the can']],
+    talk: [["Now the farm part. Dig a patch of grass with your hoe, hold your seeds and plant them in it, then water it with the can. Watered crops grow a day each night. You can fill the can at the pond or the well."]] },
+  { name: 'Make a weapon', goals: [['craft_weapon', 1, 'Craft a weapon (blueprint button, Weapons & armour)'], ['hold_weapon', 1, 'Hold it: pick it on your hotbar']], gift: { wood: 20 },
+    talk: [["The wild ones can turn nasty, so you'll want something to swing. Here's some wood. Tap the blueprint at the top to craft, and make yourself a wooden sword. Then pick it on your hotbar to hold it."]] },
+  { name: 'Your first fight', goals: [['beat', 1, 'Beat the wild Fablemon by the farm']], wild: true,
+    talk: [["Hear that? Something's wandered down from the woods. Hold your weapon, face it and press USE to attack. Your partner will pitch in. Press DODGE to dive out of the way if it gets rough."]] },
+  { name: 'A job for your partner', goals: [['job', 1, 'Give your Fablemon a job: tap its picture at the top, then Work here']],
+    talk: [["Your Fablemon can help on the farm too. Open its page with its picture at the top, choose Work here, and pick the patch you want it to look after. It works every morning while it's there."]] },
+  { name: 'Selling', goals: [['ship', 1, 'Put something in the shipping bin by your house']],
+    talk: [["Last thing. Anything you can sell goes in the shipping bin by your door, and you're paid the next morning. Try it with something."]] },
+];
+const tutGoalDone = ([k, n]) => (S.tut.n[k] || 0) >= n;
+function questEv(k, v) {
+  if (S.intro !== 'lessons' || !S.tut) return; const L = LESSONS[S.tut.i]; if (!L) return;
+  const key = k === 'clear' ? 'clear_' + v : k === 'craft' ? (WEAPONS[v] ? 'craft_weapon' : null) : k;
+  const g = L.goals.find(x => x[0] === key); if (!g || tutGoalDone(g)) return;
+  S.tut.n[key] = (S.tut.n[key] || 0) + 1; save(); questUi();
+  if (tutGoalDone(g)) toast('✓ ' + g[2]);
+  if (L.goals.every(tutGoalDone) && scene && scene.guide) setTimeout(() => scene.nextLesson && scene.nextLesson(), 700);
+}
+function questUi() {
+  const q = $('quest'); if (!q) return;
+  if (S.intro !== 'lessons' || !S.tut || !LESSONS[S.tut.i]) { q.style.display = 'none'; return; }
+  const L = LESSONS[S.tut.i]; q.style.display = 'block';
+  q.innerHTML = `<b>Hollis's lessons ${S.tut.i + 1}/${LESSONS.length}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${tutGoalDone(g) ? 'ok' : ''}">${tutGoalDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.tut.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
+}
+Object.assign(Farm.prototype, {
+  startLessons() { S.intro = 'lessons'; S.tut = S.tut || { i: 0, n: {} }; save(); this.beginLesson(); },
+  beginLesson() { const L = LESSONS[S.tut.i]; if (!L) return this.endLessons(); questUi();
+    this.guideTalk(L.talk, () => {
+      if (L.gift) { for (const [id, n] of Object.entries(L.gift)) addItem(id, n); toast(Object.entries(L.gift).map(([id, n]) => `+${n} ${itemName(id)}`).join('  ')); ui(); }
+      if (L.wild) this.tutWild(); }); },
+  nextLesson() { if (modalOpen()) return setTimeout(() => this.nextLesson(), 400); S.tut.i++; S.tut.n = {}; save(); questUi();
+    if (!LESSONS[S.tut.i]) return this.endLessons();
+    this.guideTalk([[['Nicely done.', 'That\'s it.', 'Good work.', 'There you go.'][S.tut.i % 4]]], () => this.beginLesson()); },
+  endLessons() { questUi(); this.guideTalk([["That's the farm. You'll pick the rest up as you go. Now come with me: there's something you need to see at the top of the valley."]], () => this.guideToTree()); },
+  tutWild() { // a young one wanders down close to the farm
+    let at = null; for (let r = 0; r < 8 && !at; r++) for (let dy = -r; dy <= r && !at; dy++) for (let dx = -r; dx <= r && !at; dx++) { const x = DOOR.x + 9 + dx, y = DOOR.y + 4 + dy; if (!blocked(x, y) && !ter[y][x]) at = [x, y]; }
+    if (!at) at = [this.p.tx + 4, this.p.ty]; const [tx, ty] = at, sp = 'pipsprout', RL = WILD_ROLE[SPECIES[sp].role], lv = 2;
+    const w = { sp, zone: { x0: tx - 3, y0: ty - 3, x1: tx + 3, y1: ty + 3 }, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, max: Math.round((20 + lv * 6) * RL.hp * .8), atk: (3 + lv * 1.5) * RL.atk * .6, def: 0, cool: 0, act: null, aggro: false, home: [tx * T + 8, ty * T + 12], tut: true };
+    w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); this.cam.flash(120, 255, 255, 255); },
+  // Hollis stays close while he teaches you
+  guideFollow(dt) { const g = this.guide, p = this.p, d = Math.hypot(p.x - g.x, p.y - g.y);
+    if (d > 2.6 * T) { const tx = p.x - (p.x - g.x) / d * 2 * T, ty = p.y - (p.y - g.y) / d * 2 * T, dx = tx - g.x, dy = ty - g.y, dd = Math.hypot(dx, dy), st = Math.min(dd, (d > 8 * T ? 150 : 90) * dt);
+      g.x += dx / dd * st; g.y += dy / dd * st; g.dir = this.dirOf(dx, dy, g.dir); g.spr.play('g_walk_' + g.dir, true); }
+    else { g.dir = this.dirOf(p.x - g.x, p.y - g.y, g.dir); g.spr.play('g_idle_' + g.dir, true); } },
+});
+// ---------- choosing a spot: your Fablemon's work patch, or where a coop or barn goes ----------
+Object.assign(Farm.prototype, {
+  pickSpot(o) {   // o: { w, h, title, bad(x, y) -> true if the tile can't be used, done(x0, y0), img?: [key, ox, oy] }
+    if (this.picking) return; this.picking = o; o.x = this.p.tx - Math.floor(o.w / 2); o.y = this.p.ty - Math.floor(o.h / 2) + (o.h > 4 ? -2 : 0);
+    o.g = this.add.graphics().setDepth(9600); if (o.img) o.ghost = this.add.image(0, 0, o.img[0]).setOrigin(0, 1).setAlpha(.55).setDepth(9599);
+    const bar = $('pick'); bar.style.display = 'flex'; $('pickT').textContent = o.title; document.body.classList.add('picking');
+    o.draw = () => { const g = o.g; g.clear(); let ok = true;
+      for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { const x = o.x + i, y = o.y + j, b = x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || o.bad(x, y); if (b) ok = false;
+        g.fillStyle(b ? 0xCB2A2A : 0x9BC246, b ? .45 : .22).fillRect(x * T, y * T, T, T); }
+      g.lineStyle(1, ok ? 0xF2B22B : 0xCB2A2A, 1).strokeRect(o.x * T + .5, o.y * T + .5, o.w * T - 1, o.h * T - 1);
+      if (o.ghost) o.ghost.setPosition((o.x + o.img[1]) * T, (o.y + o.img[2]) * T); o.ok = ok; $('pickGo').classList.toggle('off', !ok); };
+    o.draw();
+    o.move = ptr => { if (ptr.event && ptr.event.target && ptr.event.target.tagName !== 'CANVAS') return; const wp = this.cam.getWorldPoint(ptr.x, ptr.y);
+      o.x = Math.floor(wp.x / T) - Math.floor(o.w / 2); o.y = Math.floor(wp.y / T) - Math.floor(o.h / 2); o.draw(); };
+    o.down = ptr => { o.dragging = true; o.move(ptr); }; o.mv = ptr => { if (o.dragging && ptr.isDown) o.move(ptr); }; o.up = () => { o.dragging = false; };
+    this.input.on('pointerdown', o.down); this.input.on('pointermove', o.mv); this.input.on('pointerup', o.up);
+    $('pickGo').onclick = () => { if (!o.ok) return toast(o.why || 'Something is in the way (the red squares)'); this.endPick(); o.done(o.x, o.y); };
+    $('pickNo').onclick = () => { this.endPick(); toast('Cancelled', 900); };
+  },
+  endPick() { const o = this.picking; if (!o) return; o.g.destroy(); if (o.ghost) o.ghost.destroy(); this.input.off('pointerdown', o.down); this.input.off('pointermove', o.mv); this.input.off('pointerup', o.up);
+    this.picking = null; $('pick').style.display = 'none'; document.body.classList.remove('picking'); },
+});
+function chooseWorkArea() {
+  const sc = scene; if (!sc || sc.scene.key !== 'farm') return toast('Go outside to choose where it works.', 1800);
+  const n = jobSize(), [lo] = jobBox();
+  sc.pickSpot({ w: n, h: n, title: `Choose where ${S.mon.name} works: tap or drag the square, then Place.`, bad: (x, y) => inWild(x, y) || (ter[y] && ter[y][x] === 2 && false), done: (x0, y0) => {
+    S.mon.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${S.mon.name} will work here: ${JOBS[SPECIES[monSp()].type].name}`); sc.showArea && sc.showArea(); questEv('job'); } });
+}
+// coops and barns can go anywhere outside the wilds: the whole site (building, pen, manger and sign) moves together
+function chooseSiteSpot(id, done) {
+  const sc = scene; if (!sc || sc.scene.key !== 'farm') return;
+  const st = SITES[id], b0 = siteBox(SITE0[id]), w = b0[2] - b0[0] + 1, h = b0[3] - b0[1] + 1;
+  const others = Object.keys(SITES).filter(k => k !== id && S[k]).map(k => siteBox(SITES[k]));
+  sc.pickSpot({ w, h, title: `Choose where your ${st.name.toLowerCase()} goes, with its pen. Tap or drag, then Place.`, img: [st.img, SITE0[id].x - b0[0], SITE0[id].y - b0[1] + st.h],
+    bad: (x, y) => { if (inWild(x, y) || solid[y][x] || ter[y][x] || debAt(x, y) || S.objs[x + ',' + y] || S.soil[x + ',' + y] || (S.fences[x + ',' + y])) return true;
+      if (x === sc.p.tx && y === sc.p.ty) return true; if (others.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)) return true;
+      return Math.hypot(x - (DOOR.x), y - (DOOR.y)) < 2 || (x >= BIN.x && x <= BIN.x + 1 && y === BIN.y); },
+    done: (x0, y0) => { const dx = x0 - b0[0], dy = y0 - b0[1]; shiftSite(id, dx, dy); done([dx, dy]); } });
+}
+// ---------- tap to walk (the Tap controls) ----------
+Object.assign(Farm.prototype, {
+  wireTap() {
+    this.input.on('pointerdown', ptr => { if (opts.controls !== 'tap' || this.picking || modalOpen() || this.sleeping || (ptr.event && ptr.event.target && ptr.event.target.tagName !== 'CANVAS')) return; this.tapHeld = true; this.tapAt(ptr); });
+    this.input.on('pointerup', () => { this.tapHeld = false; });
+  },
+  tapAt(ptr) {
+    const wp = this.cam.getWorldPoint(ptr.x, ptr.y), p = this.p; let tx = Math.floor(wp.x / T), ty = Math.floor(wp.y / T);
+    const w = (this.wilds || []).find(q => q.hp > 0 && Math.hypot(q.x - wp.x, q.y - 6 - wp.y) < 14); if (w) { tx = Math.floor(w.x / T); ty = Math.floor((w.y - 2) / T); }
+    const h = held(), hid = h && h.id, s = S.soil[tx + ',' + ty];
+    const useIt = !!w || !this.passable(tx, ty) || (s && (hid === 'can' || (h && ITEMS[hid].seed) || hid === 'pickaxe' || (s.c && cropRipe && cropRipe(s.c)))) || (hid === 'hoe' && Math.abs(tx - p.tx) + Math.abs(ty - p.ty) === 1);
+    if (w && h && ITEMS[hid].weapon && WEAPONS[hid].kind !== 'melee') { p.dir = this.dirOf(w.x - p.x, w.y - p.y, p.dir); this.tap = null; return this.use(); }
+    if (useIt && Math.abs(tx - p.tx) + Math.abs(ty - p.ty) === 1) { p.dir = this.dirOf(tx - p.tx, ty - p.ty, p.dir); this.tap = { use: [tx, ty], path: [] }; return; }
+    const goals = new Set(useIt ? [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => (tx + a) + ',' + (ty + b)) : [tx + ',' + ty]);
+    const path = this.findPath(p.tx, p.ty, goals); if (!path) return toast("Can't get there", 700);
+    this.tap = { path, use: useIt ? [tx, ty] : null };
+  },
+  findPath(sx, sy, goals) { if (goals.has(sx + ',' + sy)) return [];
+    const prev = new Map([[sx + ',' + sy, null]]), q = [[sx, sy]]; let n = 0;
+    while (q.length && n++ < 6000) { const [x, y] = q.shift();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, k = nx + ',' + ny; if (prev.has(k) || !this.passable(nx, ny)) continue; prev.set(k, x + ',' + y);
+        if (goals.has(k)) { const out = []; let c = k; while (c && c !== sx + ',' + sy) { out.unshift(c.split(',').map(Number)); c = prev.get(c); } return out; } q.push([nx, ny]); } }
+    return null; },
+  moveVec() {
+    if (modalOpen() || this.sleeping || (this.picking && opts.controls === 'tap')) return [0, 0];
+    const v = stickVec(this); if (v[0] || v[1]) { this.tap = null; return v; }
+    const t = this.tap; if (!t || opts.controls !== 'tap') return [0, 0]; const p = this.p;
+    if (t.path.length) { const [nx, ny] = t.path[0]; if (p.tx === nx && p.ty === ny && !p.step) t.path.shift(); else if (!p.step) { if (!this.passable(nx, ny)) { this.tap = null; return [0, 0]; } return [Math.sign(nx - p.tx), Math.sign(ny - p.ty)]; } return [0, 0]; }
+    if (p.step || p.act) return [0, 0];
+    if (t.use) { const [ux, uy] = t.use; p.dir = this.dirOf(ux - p.tx, uy - p.ty, p.dir); this.pspr.play('f_idle_' + p.dir, true); if (!this.tapHeld) this.tap = null; this.use(); if (this.tapHeld) t.path = []; }
+    else this.tap = null;
+    return [0, 0]; },
+});
 function nameMon(done) {
   const pick = S.mon.sp || 'emberkin', card = sp => { const P = SPECIES[sp];
     return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;width:auto;height:auto;max-height:64px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
@@ -1398,23 +1620,23 @@ function askHollis(sc) {
   modal(`<h2>Hollis</h2><p>"Need something?"</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="basics">The farm and fighting</button><button class="mbtn" data-h="tree">The Rootgate</button><button class="mbtn" data-h="town">The town</button></div>${closeBtn}`, () => {
     $('mClose').onclick = closeModal; for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => sc.guideTalk(GUIDE[b.dataset.h].slice(b.dataset.h === 'basics' ? 1 : 0, b.dataset.h === 'basics' ? 3 : undefined)); });
 }
-window.skipIntro = () => { S.named = true; S.intro = 'done'; closeModal(); if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
+window.skipIntro = () => { S.named = true; S.intro = 'done'; closeModal(); questUi(); if (scene && scene.scene.key === 'house') { save(); scene.sleeping = false; return scene.scene.start('farm'); } if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
 function openRootgate() {
   modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p>
     <p>One day this is how you'll travel: each journey takes you to a different land, every room of it new, full of loot, materials and Fablemon to rescue.</p>
     <p style="opacity:.75;font-size:13px">Expeditions are coming soon.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
 }
 function info() {
-  modal(`<h2>Help and settings</h2>
+  modal(`<h2>How to play</h2>
     <p><b>Tools:</b> pick one on the bar (or keys 1–9, 0, - and =), face a tile and press USE. The hoe digs soil, the watering can waters it (refill at the pond or well), the axe chops trees, stumps and bushes for wood, the pickaxe breaks rocks for stone, and the scythe cuts weeds for fiber. Tap the satchel at the top to move things between your backpack and the 12-slot hotbar.</p>
     <p><b>Making things:</b> the blueprint button crafts fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
-    <p><b>Animals:</b> use the signs by the house to build a coop (west) and a barn (south). Buy hens, cows and hay at the trader's animal pen down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
+    <p><b>Animals:</b> use the signs by the house to build a coop and a barn, and choose where they go. Buy hens, cows and hay at the trader's animal pen down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night. Rain waters everything for you.</p>
-    <p><b>${S.mon.name}:</b> tap its button at the top (next to yours) to give it a job where it's standing; press USE facing it to call it back. Wild Fablemon roam the Mossy Glade (north-west), the Eastern Meadow (south-east) and the Stony Heights (north-east); the further out, the tougher.</p>
+    <p><b>${S.mon.name}:</b> tap its button at the top (next to yours), choose Work here and pick the patch it looks after; press USE facing it to call it back. Wild Fablemon roam the Mossy Glade (north-west), the Eastern Meadow (south-east) and the Stony Heights (north-east); the further out, the tougher.</p>
     <p><b>The valley:</b> the open ground east of your farm is where your town will grow. The Rootgate, the great tree at the top of the valley, will one day open the way to other lands.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
-    <div class="row" style="justify-content:space-between"><button class="mbtn" id="mReset">Start over</button><button class="mbtn${S.freeMats ? ' go' : ''}" id="mFree">${S.freeMats ? 'Unlimited materials and money: on' : 'Unlimited materials and money'}</button><button class="mbtn go" id="mClose">Close</button></div>`, () => {
-    $('mClose').onclick = closeModal; $('mFree').onclick = () => { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fiber and money' : 'Back to normal'); info(); }; $('mReset').onclick = () => { const b = $('mReset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to wipe'; return; } localStorage.removeItem(SAVE); location.reload(); };
+    <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Close</button></div>`, () => {
+    $('mClose').onclick = closeModal;
   });
 }
 
@@ -1628,10 +1850,10 @@ function buildAsk(id) {
   const have = (S.gold >= c.gold) && (S.bag.wood || 0) >= c.wood && (S.bag.stone || 0) >= c.stone;
   modal(`<h2>Build a ${st.name.toLowerCase()}?</h2><p>${id === 'coop' ? 'A home for up to 4 hens.' : 'A home for up to 4 cows.'} It comes with a fenced pen and a manger, and it's built overnight.</p>
     <p><b>Cost:</b> ${c.gold.toLocaleString()}g, ${c.wood} wood, ${c.stone} stone<br><small>You have ${S.gold.toLocaleString()}g, ${S.bag.wood || 0} wood, ${S.bag.stone || 0} stone.</small></p>
-    <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Not now</button><button class="mbtn go" id="mBuild" ${have ? '' : 'disabled'}>Build</button></div>`, () => {
+    <p style="font-size:13px">You choose where it goes next.</p><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Not now</button><button class="mbtn go" id="mBuild" ${have ? '' : 'disabled'}>Choose a spot</button></div>`, () => {
     $('mClose').onclick = closeModal;
-    $('mBuild').onclick = () => { S.gold -= c.gold; S.bag.wood -= c.wood; S.bag.stone -= c.stone; for (const m of ['wood', 'stone']) if (!S.bag[m]) delete S.bag[m];
-      S[id] = { built: false, hay: 0 }; save(); ui(); closeModal(); scene.drawSites(); toast('The ' + st.name.toLowerCase() + ' will be built overnight'); };
+    $('mBuild').onclick = () => { closeModal(); chooseSiteSpot(id, at => { S.gold -= c.gold; S.bag.wood -= c.wood; S.bag.stone -= c.stone; for (const m of ['wood', 'stone']) if (!S.bag[m]) delete S.bag[m];
+      S[id] = { built: false, hay: 0, at }; save(); ui(); scene.drawSites(); toast('The ' + st.name.toLowerCase() + ' will be built here overnight'); }); };
   });
 }
 function openAnimalStall() {
@@ -1762,6 +1984,7 @@ Object.assign(Farm.prototype, {
   floatNum(x, y, v, col) { const t = this.add.text(x, y, (typeof v === 'number' ? '-' : '') + v, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: col, stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
     this.tweens.add({ targets: t, y: y - 12, alpha: 0, duration: 750, onComplete: () => t.destroy() }); },
   defeat(w) {
+    questEv('beat');
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
     const xp = 10 + w.lv * 3, gold = w.lv * 5; S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
@@ -1999,18 +2222,32 @@ class House extends Farm {
     this.makeGhost(); this.ghostImg.setTexture('fu_f_bed');
     this.pets = Object.keys(myPets()).map((k, i) => { let x = 2 + i * 2, y = 4; for (let n = 0; n < 40 && !this.passable(x, y); n++) { x = Math.floor(rnd(0, HW)); y = Math.floor(rnd(2, HH)); }
       const pt = { k, x: x * T + 8, y: y * T + 14, dir: 'down', t: rnd(0, 2) }; pt.spr = this.add.sprite(pt.x, pt.y, 'pet_' + k, 0).setOrigin(.5, 28 / 32); return pt; });
-    this.cam = this.cameras.main; this.cam.setBounds(-200, -200, HW * T + 400, HH * T + 400); this.cam.setRoundPixels(true);
+    this.cam = this.cameras.main; this.cam.setBounds(-200, -200, HW * T + 400, HH * T + 400); this.cam.setRoundPixels(true); this.wireTap();
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
     this.applyZoom(); this.cam.centerOn(HW * T / 2, HH * T / 2 + 8);
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
     this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const n = '1234567890-='.indexOf(ev.key); if (n >= 0) select(n); });
     this.clockAcc = 0; battleUi(false); ui(); this.light(); this.placeAll();
-    if (window._morning) showMorning(this);
+    if (S.intro === 'wake') this.wakeUp(); else if (window._morning) showMorning(this);
+    if (!S.named) this.mspr.setVisible(false);
+  }
+  // a new game: asleep in bed until someone knocks at the door
+  wakeUp() {
+    const bed = S.furn.find(f => f.id === 'f_bed') || { x: 0, y: 2 }, bx = (bed.x + 1) * T, by = (bed.y + .4) * T;
+    this.sleeping = true; this.pspr.setVisible(false); this.cam.fadeIn(1200, 0, 0, 0);
+    const zz = this.add.text(bx + 6, by, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F4E8CC', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
+    const zt = this.time.addEvent({ delay: 650, loop: true, callback: () => { zz.setText(['z', 'z z', 'z z z'][Math.floor(this.time.now / 650) % 3]); } });
+    const knock = () => { const t = this.add.text(HDX * T + 8, (HH - 1) * T - 4, 'Knock knock!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
+      this.tweens.add({ targets: t, x: t.x + 1.5, duration: 50, yoyo: true, repeat: 5 }); this.tweens.add({ targets: t, alpha: 0, y: t.y - 8, delay: 1500, duration: 500, onComplete: () => t.destroy() }); this.cam.shake(160, .003); };
+    this.time.delayedCall(2600, () => { knock(); toast('Someone is knocking at the door', 2200); });
+    this.time.delayedCall(4200, () => { zt.remove(); zz.destroy(); this.sleeping = false; this.pspr.setVisible(true); this.p.dir = 'down';
+      toast("Answer the door: walk out at the bottom of the room. Check Settings (the gear, top right) first if you like.", 5200);
+      this.knockT = this.time.addEvent({ delay: 12000, loop: true, callback: () => { if (S.intro === 'wake' && !modalOpen()) knock(); } }); });
   }
   light() { this.night.setAlpha(S.time >= 20 * 60 ? .18 : 0); for (const g of this.glows || []) if (g.active) g.setAlpha(S.time >= 18 * 60 ? .35 : .15); }
   passable(x, y) { return x >= 0 && y >= 2 && x < HW && y < HH && !this.block.has(x + ',' + y); }
   bump(x, y) { if (y === HH && x === HDX && this.p.dir === 'down') this.leave(); }
-  leave() { if (this.going) return; this.going = true; fadeThen(() => { this.going = false; save(); this.scene.start('farm'); }); }
+  leave() { if (this.going || this.sleeping) return; this.going = true; if (S.intro === 'wake') { S.intro = 'start'; window._spawn = 'door'; } fadeThen(() => { this.going = false; save(); this.scene.start('farm'); }); }
   drawFurn() {
     for (const o of this.furnSpr) o.destroy(); this.furnSpr = []; this.block = new Set(); this.glows = [];
     for (const f of S.furn) { const F = FURN[f.id], cx = (f.x + F.w / 2) * T, by = (f.y + F.h) * T;
@@ -2064,7 +2301,7 @@ class House extends Farm {
   sleep(passedOut) { Farm.prototype.sleep.call(this, passedOut); }
   update(_, ms) {
     const dt = Math.min(.05, ms / 1000), p = this.p;
-    const [vx, vy] = modalOpen() || this.sleeping ? [0, 0] : stickVec(this);
+    const [vx, vy] = this.moveVec();
     this.tickClock(dt);
     if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
     const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
