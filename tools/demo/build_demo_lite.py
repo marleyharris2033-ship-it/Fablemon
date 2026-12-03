@@ -7,6 +7,7 @@ isn't on the machine and only code or the valley art changed; use build_demo.py 
 import base64, io, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from valley_assets import valley_assets, ROOT
+from rootwood_assets import rootwood_assets
 
 OUT = os.path.join(ROOT, 'docs', 'demo', 'index.html')
 built = open(OUT, encoding='utf-8').read()
@@ -16,6 +17,7 @@ A = json.loads(built[i:j])
 def uri(im):
     b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 A.update(valley_assets(uri))
+A.update(rootwood_assets(uri))   # without art_private this only refreshes the scenery; the enemies already in the build stay
 from hollis import hollis_sheet
 hs = hollis_sheet()
 if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (no leather cap drawn on top)
@@ -24,7 +26,7 @@ if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
 html = open(os.path.join(ROOT, 'demo', 'template.html'), encoding='utf-8').read()
 html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phaser.min.js'), encoding='utf-8').read())
-html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'demo', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'demo', 'valley.js'), encoding='utf-8').read())
+html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'demo', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'demo', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'demo', 'expedition.js'), encoding='utf-8').read())
 html = html.replace('__F5__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora500.woff')))
 html = html.replace('__F7__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora700.woff')))
 open(OUT, 'w', encoding='utf-8').write(html)

@@ -480,7 +480,8 @@ class Farm extends Phaser.Scene {
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
-      else if (k === 'farmer' || k === 'npc_guide') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
+      else if (k === 'farmer' || k === 'npc_guide' || k === 'npc_bram') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
+      else if (k.startsWith('en_') || k.startsWith('wl_')) this.load.spritesheet(k, v, { frameWidth: 64, frameHeight: 64 });
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
@@ -528,6 +529,7 @@ class Farm extends Phaser.Scene {
       if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('you'); }
     });
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light();
+    if (typeof rwValley === 'function') rwValley(this);
     this.startGuide();
     if (window._morning) showMorning(this); else if (S.intro === 'done') toast(dateStr());
   }
@@ -697,7 +699,8 @@ class Farm extends Phaser.Scene {
       w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); return;
     }
   }
-  free(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (blocked(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
+  solidAt(tx, ty) { return blocked(tx, ty); }
+  free(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (this.solidAt(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
   moveBy(o, vx, vy) { if (vx && this.free(o.x + vx, o.y)) o.x += vx; if (vy && this.free(o.x, o.y + vy)) o.y += vy; }
   dirOf(vx, vy, cur) { if (!vx && !vy) return cur; return Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up'); }
   front(o) { const d = DV[o.dir]; if (o === this.p) return [o.tx + d[0], o.ty + d[1]]; return [Math.floor((o.x + d[0] * 12) / T), Math.floor((o.y - 6 + d[1] * 12) / T)]; }
@@ -777,6 +780,7 @@ class Farm extends Phaser.Scene {
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fy === STAND.y + 1 && fx >= STAND.x && fx <= STAND.x + 2) return openShop();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
+    if (typeof rwUse === 'function' && rwUse(this, fx, fy)) return;
     if (this.guide && (S.intro === 'done' || S.intro === 'lessons') && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) return S.intro === 'lessons' ? this.guideTalk(LESSONS[S.tut.i].talk) : askHollis(this);
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
@@ -987,7 +991,7 @@ class Farm extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 1400, onComplete: () => t.destroy() }); save();
   }
   workMon(dt) { const j = S.mon.job; this.wander(this.mon, dt, { x0: j.x - 3, y0: j.y - 3, x1: j.x + 3, y1: j.y + 3 }, 14, this.mspr); }
-  idleMon(m, spr) { spr.anims.stop(); if (!m.act) spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * 4 + 1); }
+  idleMon(m, spr) { if (spr.en) { if (!m.act) spr.play(spr.sp + '_idle_' + m.dir, true); return; } spr.anims.stop(); if (!m.act) spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * 4 + 1); }
   wander(a, dt, R, speed, spr) {
     spr = spr || a.spr; if (a.act) return;
     a.t -= dt;
@@ -1693,6 +1697,7 @@ function askHollis(sc) {
 }
 window.skipIntro = () => { S.named = true; S.intro = 'done'; closeModal(); questUi(); if (scene && scene.scene.key === 'house') { save(); scene.sleeping = false; return scene.scene.start('farm'); } if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
 function openRootgate() {
+  if (typeof rwGateMenu === 'function' && ASSETS.ui_rw) return rwGateMenu();
   modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p>
     <p>One day this is how you'll travel: each journey takes you to a different land, every room of it new, full of loot, materials and Fablemon to rescue.</p>
     <p style="opacity:.75;font-size:13px">Expeditions are coming soon.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
@@ -2110,21 +2115,21 @@ Object.assign(Farm.prototype, {
       if (w.hp <= 0 || w.act === 'faint') continue; if (w.cool > 0) w.cool -= dt;
       const dp = Math.hypot(w.x - p.x, w.y - p.y);
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
-      if (w.aggro && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
+      if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
       if (!w.aggro) { this.wander(w, dt, w.zone || MEADOW, 22); continue; }
       if (w.act === 'hit') continue;
       const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
       w.t -= dt;
-      const SPw = SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic';
+      const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1);
       if (w.act === 'wind') { if (w.t <= 0) { w.act = 'strike'; w.spr.play(w.spr.sp + '_atk_' + w.dir);
         if (far) this.time.delayedCall(170, () => { if (w.hp > 0) this.shoot(w.x, w.y - 12, tgt.x - w.x, tgt.y - 8 - (w.y - 12), SPw.role === 'magic' ? { spd: 95, col: 0x3A93B0, r: 3, dmg: w.atk, splash: 20, from: 'wild', src: w, fx: SPw.fx } : { spd: 150, col: 0x64B63B, r: 2, dmg: w.atk, from: 'wild', src: w, fx: 'pebble_hit' }); });
         else this.time.delayedCall(170, () => { if (w.hp > 0 && Math.hypot(tgt.x - w.x, tgt.y - w.y) < 26) { const dmg = dmgCalc(w.atk, tgt === p ? heroDef() : monStat('def')); this.fx(tgt.x, tgt.y - 12, SPw.fx, w.dir === 'left'); if (tgt === p) this.hurtHero(dmg, w); else this.hurtMon(dmg); } });
         w.spr.once('animationcomplete', () => { if (w.act === 'strike') { w.act = null; w.t = rnd(.8, 1.3); } }); } continue; }
       if (w.act === 'strike') continue;
       w.dir = this.dirOf(dx, dy, w.dir);
-      if (d > RL.want + 4) { this.moveBy(w, dx / d * RL.spd * dt, dy / d * RL.spd * dt); w.spr.play(w.spr.sp + '_walk_' + w.dir, true); }
-      else if (far && d < RL.want - 22) { this.moveBy(w, -dx / d * RL.spd * dt, -dy / d * RL.spd * dt); w.spr.play(w.spr.sp + '_walk_' + w.dir, true); }
-      else { w.spr.anims.stop(); w.spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[w.dir] * 4 + 1);
+      if (d > RL.want + 4) { this.moveBy(w, dx / d * spd * dt, dy / d * spd * dt); w.spr.play(w.spr.sp + '_walk_' + w.dir, true); }
+      else if (far && d < RL.want - 22) { this.moveBy(w, -dx / d * spd * dt, -dy / d * spd * dt); w.spr.play(w.spr.sp + '_walk_' + w.dir, true); }
+      else { this.idleMon(w, w.spr);
         if (w.t <= 0) { w.act = 'wind'; w.t = .55; const ex = this.add.text(w.x, w.y - 32, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(500, () => ex.destroy()); } }
     }
     // shots in flight
@@ -2137,7 +2142,7 @@ Object.assign(Farm.prototype, {
           b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); }
         continue; }
       const hitW = this.wilds.find(w => w.hp > 0 && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);
-      if (hitW || b.life <= 0 || blocked(Math.floor(b.x / T), Math.floor((b.y + 8) / T)) && !hitW && b.life < 1.3) {
+      if (hitW || b.life <= 0 || this.solidAt(Math.floor(b.x / T), Math.floor((b.y + 8) / T)) && !hitW && b.life < 1.3) {
         const src = b.from === 'hero' ? p : m;
         if (b.fx) this.fx(hitW ? hitW.x : b.x, hitW ? hitW.y - 10 : b.y, b.fx);
         if (b.splash) { const cx = hitW ? hitW.x : b.x, cy = hitW ? hitW.y : b.y + 10;
