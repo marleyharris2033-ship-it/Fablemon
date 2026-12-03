@@ -71,7 +71,11 @@ def valley_assets(uri):
     sheets = {n: _L(n + '.png') for n in ('vegetation', 'rocks')}
     boxes = {n: json.load(open(os.path.join(PC, n + '_boxes.json'))) for n in ('vegetation', 'rocks')}
     crop = lambda n, i: sheets[n].crop((boxes[n][i][0], boxes[n][i][1], boxes[n][i][0] + boxes[n][i][2], boxes[n][i][1] + boxes[n][i][3]))
-    A = {'rootgate_bloom': uri(rootgate())}
+    A = {}
+    # the ancient site round the Rootgate: the user's sheet, cut to native pixels by cut_ancient_site.py
+    AS = os.path.join(ROOT, 'art', 'ancient_site')
+    for n in json.load(open(os.path.join(AS, 'pieces.json'))):
+        A['site_' + n] = uri(Image.open(os.path.join(AS, n + '.png')).convert('RGBA'))
     for k, (n, i) in DECO.items():
         A[k] = uri(crop(n, i))
     for j, i in enumerate(FLOWERS):

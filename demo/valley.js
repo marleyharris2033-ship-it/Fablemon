@@ -82,12 +82,13 @@ function valleyDress(sc) {
   }
   // light layers
   sc.vfx = sc.add.graphics().setDepth(8990); sc.vglow = sc.add.graphics().setDepth(9003).setBlendMode(Phaser.BlendModes.ADD);
-  sc.vhollow = sc.add.graphics().setDepth((ROOTGATE.door[1] + 1) * T - .5);
+  sc.vhollow = sc.add.graphics().setDepth(9003).setBlendMode(Phaser.BlendModes.ADD);
   sc.grade = sc.add.rectangle(0, 0, 10, 10, 0xffffff).setOrigin(0).setScrollFactor(0).setDepth(8999).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(0);
   const hx = HOUSE.x * T, hy = (HOUSE.y + 10) * T - 160;
-  sc.vlights = [[hx + 94, hy + 104, 36, 0xFFC878, 1], [hx + 38, hy + 135, 36, 0xFFC878, 1], [hx + 88, hy + 150, 26, 0xFFB060, 1], [(ROOTGATE.door[0] + .5) * T, ROOTGATE.door[1] * T + 4, 70, 0x6EE6D2, 0]];
+  sc.vlights = [[hx + 94, hy + 104, 36, 0xFFC878, 1], [hx + 38, hy + 135, 36, 0xFFC878, 1], [hx + 88, hy + 150, 26, 0xFFB060, 1]];
   sc.vp = []; sc.vflies = []; sc.vbugs = Array.from({ length: 7 }, () => ({ x: 0, y: 0, tx: 0, ty: 0, t: Math.random() * 5, next: 0, c: [0xF2B22B, 0xEBE4F2, 0x5BC9D2, 0xB57972][Math.floor(Math.random() * 4)], on: false }));
   sc.vclouds = Array.from({ length: 6 }, () => ({ x: Math.random() * W * T, y: Math.random() * H * T, r: 70 + Math.random() * 70 }));
+  valleySite(sc);
   sc.vT = 0; sc.vchk = 0; sc.vtrees = DEB.filter(d => DEBRIS[d.k].tree).concat(BORDER.map(([x, y]) => ({ x, y, border: 1 })));
 }
 
@@ -110,7 +111,7 @@ function valleyTick(sc, dt) {
   const RG = ROOTGATE, rx = (RG.door[0] + .5) * T, ry = (RG.door[1] + 1) * T;
   if (inView(rx, ry - 100) || Math.abs(sc.pspr.y - ry) < 500) {
     if (Math.random() < dt * 12) emit({ k: 0, x: rx + rnd(-105, 105), y: ry - rnd(120, 225), vx: rnd(4, 12), vy: rnd(6, 14), z: rnd(20, 70), life: rnd(6, 11), t: 0, ph: rnd(0, 6), c: [0xEBE4F2, 0xD8D0E0, 0xC49D85, 0xB57972][Math.floor(Math.random() * 4)] });
-    if (Math.random() < dt * 14) { const a = rnd(0, 6.28), r = rnd(3, 20); emit({ k: 5, x: rx + Math.cos(a) * r, y: ry - 10 + Math.sin(a) * r * .3, vx: rnd(-3, 3), vy: rnd(-16, -7), life: rnd(1.4, 2.8), t: 0, c: [0x5BC9D2, 0x9BC246, 0xEBE4F2][Math.floor(Math.random() * 3)] }); }
+    if (Math.random() < dt * 14) { const a = rnd(0, 6.28), r = rnd(3, 20); emit({ k: 5, x: rx + 2 + Math.cos(a) * r * .5, y: ry - 22 + Math.sin(a) * r * .4, vx: rnd(-3, 3), vy: rnd(-16, -7), life: rnd(1.4, 2.8), t: 0, c: [0x5BC9D2, 0x9BC246, 0xEBE4F2][Math.floor(Math.random() * 3)] }); }
   }
   if (Math.random() < dt * 1.6) emit({ k: 0, x: cam.x - 8, y: cam.y + rnd(-20, cam.height), vx: rnd(14, 24), vy: rnd(2, 5), z: rnd(30, 80), life: rnd(8, 13), t: 0, ph: rnd(0, 6), c: [0xEBE4F2, 0xD8D0E0, 0xB57972][Math.floor(Math.random() * 3)] });
   if (Math.random() < dt * 2) { const vis = sc.vtrees.filter(d => !d.gone && inView(d.x * T, d.y * T)); if (vis.length) { const d = vis[Math.floor(Math.random() * vis.length)];
@@ -152,10 +153,41 @@ function valleyTick(sc, dt) {
   // lights: house windows and door at night, the Rootgate's glow always (stronger after dark)
   for (const [x, y, r, c, night_only] of sc.vlights) { const amt = night_only ? Math.min(1, night * 2.2) : .25 + night * 1.2; if (amt <= .02 || !inView(x, y)) continue;
     const fl = 1 + Math.sin(T0 * 9 + x) * .04 + (night_only ? 0 : Math.sin(T0 * 1.7) * .1); for (let k = 8; k >= 1; k--) { gl.fillStyle(c, .045 * amt); gl.fillCircle(x, y, r * fl * k / 8); } }
-  // the hollow at the Rootgate's roots
-  const h = sc.vhollow; h.clear(); const pulse = .55 + Math.sin(T0 * 1.7) * .2;
-  h.fillStyle(0x1A5249, 1).fillEllipse(rx, ry - 12, 26, 26); h.fillRect(rx - 13, ry - 12, 26, 9);
-  h.fillStyle(0x5BC9D2, pulse).fillEllipse(rx, ry - 11, 18, 20); h.fillRect(rx - 9, ry - 11, 18, 7);
-  h.fillStyle(0xEBE4F2, pulse * .7).fillEllipse(rx, ry - 9, 8, 12); h.fillRect(rx - 4, ry - 9, 8, 5);
-  h.fillStyle(0x5C4A44, 1).fillRect(rx - 15, ry - 4, 30, 2);
+  // the Rootgate's doorway and runes breathe with light; lanterns and rune stones glow after dark
+  const h = sc.vhollow; h.clear(); if (sc.siteGlow) { const pulse = .5 + Math.sin(T0 * 1.7) * .25;
+    for (const [x, y, r, c, a] of sc.siteGlow) { const amt = a ? pulse * (.35 + night) : Math.min(1, night * 2.2); if (amt < .02 || !inView(x, y)) continue;
+      for (let k = 6; k >= 1; k--) { h.fillStyle(c, .05 * amt); h.fillCircle(x, y, r * k / 6); } } }
+}
+
+// ---------- the ancient site round the Rootgate (the user's art, cut to native pixels) ----------
+// Lanterns stand where the old pillars were and mossy walls where the old walls were (same blocked tiles);
+// stairs lead down from the plaza to the road; rune stones, bushes, flowers, vines and fallen petals all round.
+function valleySite(sc) {
+  if (!sc.textures.exists('site_lantern_l')) return;
+  const put = (k, x, y, o = {}) => { if (!sc.textures.exists(k)) return null; const im = sc.add.image(x, y, k).setOrigin(o.ox ?? .5, o.oy ?? 1).setDepth(o.d ?? y - 1); if (o.flip) im.setFlipX(true); return im; };
+  const free = (tx, ty) => !S.objs[tx + ',' + ty] && !S.soil[tx + ',' + ty];
+  const solidAt = (tx, ty) => { if (free(tx, ty)) solid[ty][tx] = true; };
+  const glow = sc.siteGlow = [];
+  // the doorway and the rune above it (positions inside the tree picture: 140 x 115, bottom-centre on the door)
+  const tx0 = (ROOTGATE.door[0] + .5) * T - 70, ty0 = (ROOTGATE.door[1] + 1) * T - 115;
+  glow.push([tx0 + 73, ty0 + 94, 22, 0x5BC9D2, 1], [tx0 + 74, ty0 + 71, 10, 0x9BE8E0, 1]);
+  // lanterns: on the old pillar spots, and a pair either side of the door
+  for (const [x, y] of RUINS.filter(r => r[2] === 'o_pillar')) { const k = x < 71 ? 'site_lantern_l' : 'site_lantern_r'; put(k, (x + .5) * T, (y + 1) * T); glow.push([(x + .5) * T, (y + 1) * T - 21, 26, 0xFFC878, 0]); }
+  for (const x of [66, 77]) { const y = 14; put(x < 71 ? 'site_lantern_l' : 'site_lantern_r', (x + .5) * T, (y + 1) * T); solidAt(x, y); glow.push([(x + .5) * T, (y + 1) * T - 21, 26, 0xFFC878, 0]); }
+  // mossy walls where the old walls stood (each old wall is 4 tiles: a pair of pieces covers it)
+  for (const [x, y] of RUINS.filter(r => r[2] === 'o_wall')) { const bx = x * T - 5, by = (y + 1) * T; put('site_wall_l', bx, by, { ox: 0 }); put('site_wall_r', bx + 37, by, { ox: 0 });
+    if (y < PLAZA.y) put(x < 71 ? 'site_vine_flower' : 'site_vine', bx + (x < 71 ? 2 : 60), by + 6, { ox: 0, d: by + .5 }); }
+  // the stairs down from the plaza onto the road
+  put('site_stairs', 72 * T, (PLAZA.y + PLAZA.h) * T + 18, { d: -3.5 });
+  // rune stones on the grass either side of the plaza
+  for (const [k, x, y] of [['site_runestone_big', 57, 18], ['site_runestone_small', 86, 19]]) { put(k, (x + .5) * T, (y + 1) * T); solidAt(x, y); glow.push([(x + .5) * T, (y + 1) * T - 15, 12, 0x9BE8E0, 1]);
+    put('site_rocks', (x + .5) * T + 18, (y + 1) * T + 4); put('site_pebbles', (x + .5) * T - 16, (y + 1) * T + 2, { d: -3.6 }); }
+  // planting: bushes and flowers round the plaza and at the tree's feet, ferns in the corners
+  const plants = [['site_bush_pink', 59, 15], ['site_bush_white', 59, 20], ['site_bush_green', 84, 15], ['site_bush_pink', 84, 21], ['site_fern', 58, 23], ['site_fern', 85, 23],
+    ['site_flowers_pink', 68, 14], ['site_flowers_white_s', 69, 14], ['site_flowers_pink_big', 74, 14], ['site_flowers_white', 75, 14], ['site_bush_white', 63, 14], ['site_bush_green', 79, 14],
+    ['site_flowers_white', 62, 23], ['site_flowers_pink', 80, 23], ['site_bush_green', 68, 24], ['site_bush_pink', 75, 24], ['site_flowers_pink_big', 56, 16], ['site_flowers_white_s', 87, 17]];
+  for (const [k, x, y] of plants) if (free(x, y)) put(k, (x + .5) * T, (y + 1) * T - 1);
+  // fallen petals on the flagstones
+  const R = mulberry(808);
+  for (let i = 0; i < 16; i++) { const x = PLAZA.x + 1 + R() * (PLAZA.w - 2), y = PLAZA.y + .5 + R() * (PLAZA.h - 1); put(R() < .5 ? 'site_petals' : 'site_petals_b', x * T, y * T, { d: -3.8, flip: R() < .5 }); }
 }

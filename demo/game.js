@@ -563,10 +563,10 @@ class Farm extends Phaser.Scene {
     this.add.image(AST.x * T, (AST.y + 4) * T, 'animal_stand').setOrigin(0, 1).setDepth((AST.y + 4) * T - 1);
     this.add.image(STAND.x * T, (STAND.y + 2) * T, 'stand').setOrigin(0, 1).setDepth((STAND.y + 2) * T - 1);
     this.tallProps = [this.add.image(HOUSE.x * T, (HOUSE.y + 10) * T, 'house').setOrigin(0, 1).setDepth((HOUSE.y + 10) * T - 1),
-      this.textures.exists('rootgate_bloom') ? this.add.image((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + 1) * T, 'rootgate_bloom').setOrigin(.5, 1).setDepth((ROOTGATE.door[1] + 1) * T - 1)
+      this.textures.exists('site_tree') ? this.add.image((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + 1) * T, 'site_tree').setOrigin(.5, 1).setDepth((ROOTGATE.door[1] + 1) * T - 1)
         : this.add.image(ROOTGATE.x * T, (ROOTGATE.y + ROOTGATE.h) * T, 'rootgate').setOrigin(0, 1).setDepth((ROOTGATE.y + ROOTGATE.h) * T - 1)];
     { const glow = this.add.ellipse((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + .55) * T, 12, 5, 0x7FE0C8, .35).setDepth(-3); this.tweens.add({ targets: glow, alpha: .1, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
-    for (const [x, y, k] of RUINS) this.add.image(x * T, (y + 1) * T, k).setOrigin(0, 1).setDepth((y + 1) * T - 1).setTint(0xC8C0B8);
+    if (!this.textures.exists('site_lantern_l')) for (const [x, y, k] of RUINS) this.add.image(x * T, (y + 1) * T, k).setOrigin(0, 1).setDepth((y + 1) * T - 1).setTint(0xC8C0B8);   // valley.js dresses the ancient site instead
     for (const [x, y, k] of BORDER) this.tallProps.push(prop(k, x, y));
     const R = mulberry(77);
     for (let i = 0; i < 90; i++) { const x = Math.floor(R() * W), y = Math.floor(R() * H), k = 'tuft' + [1, 4, 5, 8, 9, 10, 11][Math.floor(R() * 7)]; if (ter[y][x] || solid[y][x] || occ[y][x] >= 0) continue; this.add.image(x * T + 8, y * T + 12, k).setDepth(-6); }
