@@ -517,7 +517,7 @@ class Farm extends Phaser.Scene {
     this.cam = this.cameras.main; this.cam.setBounds(0, 0, W * T, H * T); this.cam.setRoundPixels(true); this.wireTap();
     this.applyZoom(); this.cam.startFollow(this.pspr, true, .2, .2);
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
-    this.makeGhost(); this.makeTall();
+    this.makeGhost(); this.makeTall(); valleyDress(this);
     this.input.keyboard.on('keydown', ev => {
       if (modalOpen()) return;
       const n = '1234567890-='.indexOf(ev.key); if (n >= 0) select(n);
@@ -537,6 +537,7 @@ class Farm extends Phaser.Scene {
   makeGround() {
     const cv = this.textures.createCanvas('ground', W * T, H * T); cv.context.imageSmoothingEnabled = false;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.paintTile(cv.context, x, y);
+    if (this.scene.key === 'farm') valleyGround(cv.context, 0, 0, W, H);
     cv.refresh();
   }
   paintTile(g, x, y) {
@@ -554,7 +555,7 @@ class Farm extends Phaser.Scene {
     else if (!same(x + 1, y - 1)) [px, py] = [3, 1]; else if (!same(x - 1, y - 1)) [px, py] = [4, 1];
     tile(ox + px, oy + py);
   }
-  repaint(x, y) { const cv = this.textures.get('ground'); for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (i >= 0 && j >= 0 && i < W && j < H) this.paintTile(cv.context, i, j); cv.refresh(); }
+  repaint(x, y) { const cv = this.textures.get('ground'); for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (i >= 0 && j >= 0 && i < W && j < H) this.paintTile(cv.context, i, j); if (this.scene.key === 'farm') valleyGround(cv.context, x - 1, y - 1, x + 2, y + 2); cv.refresh(); }
   makeProps() {
     const prop = (key, tx, ty) => this.add.image((tx + .5) * T, (ty + 1) * T, key).setOrigin(.5, 1).setDepth((ty + 1) * T - 1);
     this.add.image(BIN.x * T, (BIN.y + 1) * T + 1, 'chest').setOrigin(0, 1).setDepth((BIN.y + 1) * T - 1);
@@ -562,7 +563,8 @@ class Farm extends Phaser.Scene {
     this.add.image(AST.x * T, (AST.y + 4) * T, 'animal_stand').setOrigin(0, 1).setDepth((AST.y + 4) * T - 1);
     this.add.image(STAND.x * T, (STAND.y + 2) * T, 'stand').setOrigin(0, 1).setDepth((STAND.y + 2) * T - 1);
     this.tallProps = [this.add.image(HOUSE.x * T, (HOUSE.y + 10) * T, 'house').setOrigin(0, 1).setDepth((HOUSE.y + 10) * T - 1),
-      this.add.image(ROOTGATE.x * T, (ROOTGATE.y + ROOTGATE.h) * T, 'rootgate').setOrigin(0, 1).setDepth((ROOTGATE.y + ROOTGATE.h) * T - 1)];
+      this.textures.exists('rootgate_bloom') ? this.add.image((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + 1) * T, 'rootgate_bloom').setOrigin(.5, 1).setDepth((ROOTGATE.door[1] + 1) * T - 1)
+        : this.add.image(ROOTGATE.x * T, (ROOTGATE.y + ROOTGATE.h) * T, 'rootgate').setOrigin(0, 1).setDepth((ROOTGATE.y + ROOTGATE.h) * T - 1)];
     { const glow = this.add.ellipse((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + .55) * T, 12, 5, 0x7FE0C8, .35).setDepth(-3); this.tweens.add({ targets: glow, alpha: .1, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
     for (const [x, y, k] of RUINS) this.add.image(x * T, (y + 1) * T, k).setOrigin(0, 1).setDepth((y + 1) * T - 1).setTint(0xC8C0B8);
     for (const [x, y, k] of BORDER) this.tallProps.push(prop(k, x, y));
@@ -956,7 +958,7 @@ class Farm extends Phaser.Scene {
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
     if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
-    this.guideUpdate(dt); this.placeAll();
+    this.guideUpdate(dt); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
     // walk the farmer's own path and stay about 22px behind it, so it never lands on top of the farmer

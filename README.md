@@ -34,4 +34,4 @@ To update itch.io, upload `docs/downloads/Fablemon_itch.zip` (kind: HTML, *playe
 
 ## Credits
 
-Game engine: [Phaser](https://phaser.io) 4 (MIT licence). Art was made with ChatGPT image generation and edited for the game; code written with Claude.
+Game engine: [Phaser](https://phaser.io) 4 (MIT licence). Beneath the Bloom demo valley plants and the Rootgate's trees: Pixel Crawler by Anokolisa (anokolisa.itch.io), recoloured to the Art Bible palette (`art/pixel_crawler/`). Art was made with ChatGPT image generation and edited for the game; code written with Claude.
