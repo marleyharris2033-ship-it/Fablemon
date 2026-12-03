@@ -16,6 +16,10 @@ A = json.loads(built[i:j])
 def uri(im):
     b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 A.update(valley_assets(uri))
+from hollis import hollis_sheet
+hs = hollis_sheet()
+if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (no leather cap drawn on top)
+    A['npc_guide'] = uri(hs); g = json.loads(A['ui_gear']); g.pop('npc_guide', None); A['ui_gear'] = json.dumps(g)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
 html = open(os.path.join(ROOT, 'demo', 'template.html'), encoding='utf-8').read()

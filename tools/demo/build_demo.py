@@ -282,6 +282,9 @@ for r, item in enumerate(['hair', 'straw_hat', 'leather_cap', 'stone_helm', 'iro
 _F1 = FL.F; FL.F = np.asarray(Image.open(f'{P}/Characters_16x16/Farmer_2_16x16.png').convert('RGBA')).astype(np.int16)[:640, :56 * 48]
 gh, gi, _ = FL.build({'npc_guide': (FL.F[:192].copy(), 'pack')}, os.path.join(ROOT, 'tools', 'art', 'gear_matches.json')); FL.F = _F1
 A['npc_guide'] = uri(Image.fromarray(gh['npc_guide'].astype(np.uint8))); ginfo['npc_guide'] = gi['npc_guide']
+from hollis import hollis_sheet
+_hs = hollis_sheet()
+if _hs is not None: A['npc_guide'] = uri(_hs); ginfo.pop('npc_guide', None)   # Hollis (generator art) wears his own hat
 A['ui_gear'] = json.dumps(ginfo)
 
 # the valley's extra art: the Rootgate in bloom and ground plants (Pixel Crawler, recoloured; see valley_assets.py)

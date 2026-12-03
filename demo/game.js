@@ -634,7 +634,7 @@ class Farm extends Phaser.Scene {
     const so = { down: [6, 18, 25, 26], up: [0, 16, 16, 24], left: [-4, 18, 10, 26], right: [4, 18, 21, 26] }[d];
     put(G.shield, S.equip.hand && `hg_${S.equip.hand}_${d}`, left + ax + so[0] - so[2], top + ay + so[1] - so[3], .03);
   }
-  // ---------- Hollis (stand-in art): meets you, gives you your Fablemon, explains things, shows you the Rootgate and the town ground ----------
+  // ---------- Hollis: meets you, gives you your Fablemon, explains things, shows you the Rootgate and the town ground ----------
   startGuide() {
     if (!S.intro) S.intro = S.named ? 'done' : 'start';
     if (S.intro === 'wake') S.intro = 'start';
@@ -673,7 +673,7 @@ class Farm extends Phaser.Scene {
     } else if (!g.path.length && g.then && !modalOpen() && (!g.follow || far < 3.5 * T)) { const f = g.then; g.then = null; f(); }
     else if (!g.path.length) g.spr.play('g_idle_' + g.dir, true);
     g.spr.setPosition(Math.round(g.x), Math.round(g.y) + 1).setDepth(g.y);
-    const a = (GEAR.npc_guide || [])[+g.spr.frame.name];   // his leather cap
+    const a = (GEAR.npc_guide || [])[+g.spr.frame.name];   // a cap drawn on top, only if his sheet has gear anchors (the generator Hollis wears his own hat)
     if (!g.cap) g.cap = this.add.image(0, 0, 'hg_leather_cap_down').setOrigin(0);
     if (a) g.cap.setTexture('hg_leather_cap_' + a[2]).setPosition(g.spr.x - 24 + a[0] - 16, g.spr.y - 64 + a[1] - 14).setDepth(g.y + .04).setVisible(true); else g.cap.setVisible(false);
   }
