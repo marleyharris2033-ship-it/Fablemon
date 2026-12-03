@@ -34,4 +34,6 @@ To update itch.io, upload `docs/downloads/Fablemon_itch.zip` (kind: HTML, *playe
 
 ## Credits
 
-Game engine: [Phaser](https://phaser.io) 4 (MIT licence). Beneath the Bloom demo valley plants and the Rootgate's trees: Pixel Crawler by Anokolisa (anokolisa.itch.io), recoloured to the Art Bible palette (`art/pixel_crawler/`). Rootwood expedition: forest trees, bushes, rocks and crystals from Pixel Crawler by Anokolisa (recoloured, `art/pixel_crawler/`); goblin, orc and knight enemies from Cute Fantasy Characters by Kenmi (kenmi-art.itch.io); forest animals from Minifolks Forest Animals by LYASeeK; slimes from the ASSET v1.0 monster pack; characters (Hollis, Bram) made with the LimeZu Character Generator (limezu.itch.io). The enemy and character source sheets are licensed for use in the game but not for redistribution, so they are kept out of this repo (`art_private/`). Art was made with ChatGPT image generation and edited for the game; code written with Claude.
+Game engine: [Phaser](https://phaser.io) 4 (MIT licence). Art was made with ChatGPT image generation and edited for the game; code written with Claude.
+
+The Beneath the Bloom demo has moved to its own repo: https://github.com/marleyharris2033-ship-it/Beneath-the-bloom-
